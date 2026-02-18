@@ -1,4 +1,4 @@
-#!/usr/bin/env julia
+#!/usr/bin/env -S julia --project=@.
 
 """
 Roofline Model Plot Generator - Main Entry Point
