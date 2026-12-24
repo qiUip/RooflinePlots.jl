@@ -165,6 +165,15 @@ class RooflinePlotter:
         self.jl.print_performance_table(self._config)
         return self
 
+    def get_table(self) -> str:
+        """Get the performance analysis table as a string."""
+        if self._config is None:
+            raise RuntimeError("No configuration created. Call create_plot() first.")
+
+        io = self.jl.IOBuffer()
+        self.jl.redirect_stdout(lambda: self.jl.print_performance_table(self._config), io)
+        return str(self.jl.String(self.jl.take_b(io)))
+
     def get_bottleneck(self) -> str:
         """
         Get the bottleneck analysis string.
