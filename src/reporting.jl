@@ -19,11 +19,11 @@ function print_performance_table(config::RooflineConfig)
     end
 
     # Collect all rows first to determine optimal column width
-    rows = Vector{Tuple{String,String}}()
+    rows = Vector{Tuple{String, String}}()
 
     # Group measurements by compute type and memory level
-    compute_measurements = Dict{String,Vector{Measurement}}()
-    memory_measurements = Dict{String,Vector{Measurement}}()
+    compute_measurements = Dict{String, Vector{Measurement}}()
+    memory_measurements = Dict{String, Vector{Measurement}}()
 
     for measurement in config.measurements
         # Group by compute type
@@ -93,7 +93,7 @@ function print_performance_table(config::RooflineConfig)
                 rows,
                 (
                     "Measured $compute_type Compute",
-                    @sprintf("%7.1f GFLOP/s", measured_flops)
+                    @sprintf("%7.1f GFLOP/s", measured_flops),
                 ),
             )
             push!(rows, ("Percentage of Peak $compute_type", @sprintf("%14.1f%%", percent)))
@@ -129,7 +129,7 @@ function print_performance_table(config::RooflineConfig)
 
     # Collect arithmetic intensity for each measurement
     # Track which measurements we've already reported to avoid duplicates for combined groups
-    reported_ai = Set{Tuple{String,String}}()
+    reported_ai = Set{Tuple{String, String}}()
 
     for measurement in config.measurements
         # Skip if already reported
@@ -207,16 +207,16 @@ function print_performance_table(config::RooflineConfig)
     end
 
     # Print header
-    @printf("| %-*s | %*s |\n", metric_width-2, "Metric", value_width-2, "Value")
+    @printf("| %-*s | %*s |\n", metric_width - 2, "Metric", value_width - 2, "Value")
     println(line)
 
     # Print data rows
     for (metric, value) in rows
-        @printf("| %-*s | %*s |\n", metric_width-2, metric, value_width-2, value)
+        @printf("| %-*s | %*s |\n", metric_width - 2, metric, value_width - 2, value)
     end
 
     # Print bottom line (except for markdown)
-    if config.table_format != "markdown"
+    return if config.table_format != "markdown"
         println(line)
     end
 end

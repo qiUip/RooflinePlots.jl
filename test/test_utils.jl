@@ -14,8 +14,8 @@ Used by both unit and integration test runners.
 """
 function cleanup_examples()
     examples_dir = joinpath(@__DIR__, "examples")
-    if isdir(examples_dir)
-        # files to keep 
+    return if isdir(examples_dir)
+        # files to keep
         keep = Set(["README.md"])
 
         # file extensions to clean up

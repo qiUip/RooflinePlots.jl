@@ -23,7 +23,7 @@ gr()
 Entry point for the Roofline plot generator. Delegates to run_cli().
 """
 function main()
-    RooflinePlots.run_cli()
+    return RooflinePlots.run_cli()
 end
 
 # Run main if this script is executed directly

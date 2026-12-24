@@ -106,7 +106,7 @@ jobs:
           julia --project -e '
             using Pkg
             Pkg.instantiate()
-            Pkg.add(["Aqua", "JuliaFormatter"])
+            Pkg.add("Aqua")
           '
 
       - name: Run Aqua.jl
@@ -116,88 +116,17 @@ jobs:
             Aqua.test_all(RooflinePlots, ambiguities=false, stale_deps=false)
           '
 
-      - name: Check formatting
-        run: |
-          julia --project -e '
-            using JuliaFormatter
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-            println("Checking code formatting...")
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: ${{ runner.os }}-pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
 
-            # Collect all Julia files
-            all_julia_files = String[]
-            for (root, dirs, files) in walkdir(".")
-              # Skip hidden directories and build artifacts
-              filter!(d -> !startswith(d, ".") && d != "docs" && d != "build", dirs)
-              for file in files
-                if endswith(file, ".jl")
-                  push!(all_julia_files, joinpath(root, file))
-                end
-              end
-            end
+      - name: Install pre-commit
+        run: python -m pip install pre-commit==4.7.0
 
-            # Check each file and collect detailed formatting issues
-            formatting_issues = []
-            for file in all_julia_files
-              original = read(file, String)
-              formatted = format_text(original)
-
-              if original != formatted
-                # Find differences
-                orig_lines = split(original, "\n")
-                fmt_lines = split(formatted, "\n")
-
-                diffs = []
-                max_diffs = 10  # Show first 10 differences per file
-
-                for (i, (orig, fmt)) in enumerate(zip(orig_lines, fmt_lines))
-                  if orig != fmt && length(diffs) < max_diffs
-                    push!(diffs, (i, orig, fmt))
-                  end
-                end
-
-                # Check if files have different number of lines
-                if length(orig_lines) != length(fmt_lines)
-                  push!(diffs, (:length, length(orig_lines), length(fmt_lines)))
-                end
-
-                push!(formatting_issues, (file, diffs))
-              end
-            end
-
-            if !isempty(formatting_issues)
-              println("\n❌ Formatting issues detected!\n")
-
-              for (file, diffs) in formatting_issues
-                println("📄 ", file)
-                println("=" ^ 80)
-
-                for diff in diffs
-                  if diff[1] == :length
-                    println("  ⚠️  Line count mismatch: ", diff[2], " → ", diff[3], " lines")
-                  else
-                    line_num, original_line, formatted_line = diff
-                    println("\n  Line ", line_num, ":")
-                    println("  ❌ ", original_line)
-                    println("  ✅ ", formatted_line)
-                  end
-                end
-
-                if length(diffs) >= 10
-                  println("\n  ... (showing first 10 differences)")
-                end
-                println()
-              end
-
-              println("\n" * "=" ^ 80)
-              println("To fix all formatting issues, run:")
-              println("  julia --project -e '\''using JuliaFormatter; format(\".\")'\''\n")
-              println("Or to ignore specific code blocks, use:")
-              println("  #! format: off")
-              println("  <code to ignore>")
-              println("  #! format: on\n")
-
-              error("Code formatting check failed")
-            else
-              println("✓ All files are properly formatted")
-            end
-          '
+      - name: Run formatting and lint checks
+        run: pre-commit run --all-files --show-diff-on-failure

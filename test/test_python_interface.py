@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).parent.parent.absolute()
 sys.path.insert(0, str(REPO_ROOT))
 
 # Import the Python utilities
-from extensions.python.python_utils import RooflinePlotter
+from extensions.python.python_utils import RooflinePlotter  # noqa: E402 (requires repo path)
 
 
 def test_simple_configuration():
@@ -38,7 +38,7 @@ def test_simple_configuration():
         num_cores=64,
         cpu_name="AMD EPYC 7713",
         app_name="Test Simple",
-        topology="Dual Socket"
+        topology="Dual Socket",
     )
 
     # Test method chaining returns self
@@ -68,21 +68,20 @@ def test_hierarchical_configuration():
             "DRAM": (96.42, 21.89),
             "L3": (480.0, 125.0),
             "L2": (1312.0, 185.0),
-            "L1": (3200.0, 890.0)
+            "L1": (3200.0, 890.0),
         },
-        compute={
-            "DP": (1404.9, 720.0),
-            "SP": (2809.0, 1440.0)
-        },
+        compute={"DP": (1404.9, 720.0), "SP": (2809.0, 1440.0)},
         num_cores=24,
         cpu_name="AMD Genoa @1.9GHz",
         app_name="Test Hierarchical",
-        topology="Single NUMA"
+        topology="Single NUMA",
     )
 
     # Verify hierarchical mode detected
     assert plotter._config is not None, "Configuration should be created"
-    assert not plotter._config.simple_mode, "Should use hierarchical mode with 4 memory levels"
+    assert not plotter._config.simple_mode, (
+        "Should use hierarchical mode with 4 memory levels"
+    )
 
     # Verify correct number of memory levels
     mem_count = len(plotter._config.memory_levels)
@@ -103,19 +102,16 @@ def test_combined_measurements():
     plotter = RooflinePlotter(repo_root=REPO_ROOT)
 
     plotter.create_plot(
-        memory={
-            "DRAM": (96.42, 21.89),
-            "L2": (1312.0, 185.0)
-        },
+        memory={"DRAM": (96.42, 21.89), "L2": (1312.0, 185.0)},
         compute={
-            "DP": (1404.9, None),   # No individual measurement
-            "SP": (2809.0, None)
+            "DP": (1404.9, None),  # No individual measurement
+            "SP": (2809.0, None),
         },
         combined_flops=720.0,  # Combined measurement
         num_cores=24,
         cpu_name="AMD Genoa @1.9GHz",
         app_name="Test Combined",
-        topology="Single NUMA"
+        topology="Single NUMA",
     )
 
     assert plotter._config is not None, "Configuration should be created"
@@ -127,11 +123,15 @@ def test_combined_measurements():
 
     # Check that measurements exist for both compute types
     compute_names = {m.compute_name for m in measurements}
-    assert "DP" in compute_names or "SP" in compute_names, "Should have measurements for DP or SP"
+    assert "DP" in compute_names or "SP" in compute_names, (
+        "Should have measurements for DP or SP"
+    )
 
     # All measurements should have the combined_flops value
     for m in measurements:
-        assert m.flops == 720.0, f"Measurement for {m.compute_name} should have combined_flops value 720.0"
+        assert m.flops == 720.0, (
+            f"Measurement for {m.compute_name} should have combined_flops value 720.0"
+        )
 
     print("  ✓ Combined measurements work")
     print(f"  ✓ Generated {len(measurements)} measurement(s) with combined value")
@@ -144,18 +144,12 @@ def test_custom_hardware():
     plotter = RooflinePlotter(repo_root=REPO_ROOT)
 
     plotter.create_plot(
-        memory={
-            "HBM": (1200.0, 950.0),
-            "L2": (3200.0, 2800.0)
-        },
-        compute={
-            "TENSOR": (5000.0, 4200.0),
-            "FP32": (2500.0, 2100.0)
-        },
+        memory={"HBM": (1200.0, 950.0), "L2": (3200.0, 2800.0)},
+        compute={"TENSOR": (5000.0, 4200.0), "FP32": (2500.0, 2100.0)},
         num_cores=128,
         cpu_name="NVIDIA H100",
         app_name="Test GPU",
-        topology="Single GPU"
+        topology="Single GPU",
     )
 
     assert plotter._config is not None, "Configuration should be created"
@@ -181,14 +175,13 @@ def test_method_chaining():
     plotter = RooflinePlotter(repo_root=REPO_ROOT)
 
     # This should work without errors due to method chaining
-    result = (plotter
-        .create_plot(
-            memory={"DRAM": (204.8, 180.5)},
-            compute={"DP": (2150.4, 1245.2)},
-            num_cores=64,
-            cpu_name="AMD EPYC 7713",
-            app_name="Test Chaining"
-        ))
+    result = plotter.create_plot(
+        memory={"DRAM": (204.8, 180.5)},
+        compute={"DP": (2150.4, 1245.2)},
+        num_cores=64,
+        cpu_name="AMD EPYC 7713",
+        app_name="Test Chaining",
+    )
 
     assert result is plotter, "Method chain should return plotter instance"
 
@@ -209,9 +202,11 @@ def test_output_formats():
             num_cores=64,
             cpu_name="AMD EPYC 7713",
             app_name=f"Test {table_format}",
-            table_format=table_format
+            table_format=table_format,
         )
-        assert plotter._config is not None, f"Config should be created for {table_format} format"
+        assert plotter._config is not None, (
+            f"Config should be created for {table_format} format"
+        )
 
     # Test different plot formats
     for plot_format in ["png", "pdf", "svg"]:
@@ -221,9 +216,11 @@ def test_output_formats():
             num_cores=64,
             cpu_name="AMD EPYC 7713",
             app_name=f"Test {plot_format}",
-            plot_format=plot_format
+            plot_format=plot_format,
         )
-        assert plotter._config is not None, f"Config should be created for {plot_format} format"
+        assert plotter._config is not None, (
+            f"Config should be created for {plot_format} format"
+        )
 
     print("  ✓ All output formats work")
     print("  ✓ Table formats: markdown, ascii, org, csv")
@@ -232,9 +229,9 @@ def test_output_formats():
 
 def main():
     """Run all Python interface tests"""
-    print("="*70)
+    print("=" * 70)
     print("Python Interface Tests for RooflinePlots.jl")
-    print("="*70)
+    print("=" * 70)
     print()
 
     tests = [
@@ -263,13 +260,14 @@ def main():
         except Exception as e:
             print(f"  ❌ ERROR: {e}")
             import traceback
+
             traceback.print_exc()
             print()
             failed += 1
 
-    print("="*70)
+    print("=" * 70)
     print(f"Test Results: {passed} passed, {failed} failed")
-    print("="*70)
+    print("=" * 70)
 
     if failed > 0:
         print("\n❌ Some tests failed!")

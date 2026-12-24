@@ -18,13 +18,13 @@ from pathlib import Path
 repo_root = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(repo_root))
 
-from extensions.python.python_utils import RooflinePlotter
+from extensions.python.python_utils import RooflinePlotter  # noqa: E402 (requires repo path)
 
 
 def main():
-    print("="*70)
+    print("=" * 70)
     print("Combined Measurement Roofline Example")
-    print("="*70)
+    print("=" * 70)
     print()
 
     # Create plotter and initialize Julia
@@ -35,19 +35,19 @@ def main():
     print("Creating Roofline plot with combined measurements...")
     plotter.create_plot(
         memory={
-            "DRAM": (96.42, 21.89),     # Peak: 96.42 GB/s, Measured: 21.89 GB/s
-            "L2": (1312.0, 185.0)        # Peak: 1312.0 GB/s, Measured: 185.0 GB/s
+            "DRAM": (96.42, 21.89),  # Peak: 96.42 GB/s, Measured: 21.89 GB/s
+            "L2": (1312.0, 185.0),  # Peak: 1312.0 GB/s, Measured: 185.0 GB/s
         },
         compute={
-            "DP": (1404.9, None),        # Peak: 1404.9 GFLOP/s, no individual measurement
-            "SP": (2809.0, None)         # Peak: 2809.0 GFLOP/s, no individual measurement
+            "DP": (1404.9, None),  # Peak: 1404.9 GFLOP/s, no individual measurement
+            "SP": (2809.0, None),  # Peak: 2809.0 GFLOP/s, no individual measurement
         },
-        combined_flops=720.0,            # Combined DP+SP measured: 720.0 GFLOP/s
+        combined_flops=720.0,  # Combined DP+SP measured: 720.0 GFLOP/s
         num_cores=24,
         cpu_name="AMD Genoa @1.9GHz",
         app_name="Combined Measurement Example",
         topology="Single NUMA",
-        table_format="markdown"
+        table_format="markdown",
     )
 
     # Save the plot
@@ -57,18 +57,20 @@ def main():
 
     # Print performance analysis
     print()
-    print("="*70)
+    print("=" * 70)
     print("PERFORMANCE ANALYSIS")
-    print("="*70)
+    print("=" * 70)
     plotter.print_table()
 
     # Get bottleneck analysis
     print()
     print(plotter.get_bottleneck())
-    print("="*70)
+    print("=" * 70)
     print()
     print("Note: The combined_flops parameter applies the same measured value")
-    print("to both DP and SP, reflecting that hardware counters measured them together.")
+    print(
+        "to both DP and SP, reflecting that hardware counters measured them together."
+    )
 
 
 if __name__ == "__main__":
