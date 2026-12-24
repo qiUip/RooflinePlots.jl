@@ -36,7 +36,7 @@
     # Check that table has top and bottom borders
     lines = split(output, '\n')
     @test startswith(lines[1], "+")
-    @test occursin("+", lines[end-1])  # Last non-empty line
+    @test occursin("+", lines[end - 1])  # Last non-empty line
 end
 
 @testset "Table Format: Org" begin
@@ -74,7 +74,7 @@ end
     # Check that table has top and bottom borders
     lines = split(output, '\n')
     @test startswith(lines[1], "|")
-    @test occursin("|", lines[end-1])
+    @test occursin("|", lines[end - 1])
 end
 
 @testset "Table Format: Markdown" begin
@@ -197,7 +197,7 @@ end
     measurements = [Measurement("DP", "DRAM", 150.0, 80.0)]
 
     formats = ["ascii", "org", "markdown", "csv"]
-    outputs = Dict{String,String}()
+    outputs = Dict{String, String}()
 
     for format in formats
         config = RooflineConfig(

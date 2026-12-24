@@ -49,7 +49,7 @@ end
 Parse a comma-separated color palette string (e.g., "red,blue,#FF5733").
 """
 function parse_color_palette(palette_str::AbstractString)
-    colors = Union{Symbol,String}[]
+    colors = Union{Symbol, String}[]
     color_strs = split(palette_str, ",")
 
     if isempty(color_strs) || all(isempty ∘ strip, color_strs)
@@ -72,11 +72,11 @@ end
 Assign colors to items from user palette or default palette, reconstructing items with assigned colors.
 """
 function assign_colors!(
-    items::Vector{T},
-    user_colors,
-    default_palette,
-    constructor,
-) where {T}
+        items::Vector{T},
+        user_colors,
+        default_palette,
+        constructor,
+    ) where {T}
     for (i, item) in enumerate(items)
         color = if !isnothing(user_colors) && i <= length(user_colors)
             user_colors[i]
@@ -86,6 +86,7 @@ function assign_colors!(
         end
         items[i] = constructor(item, color)
     end
+    return
 end
 
 """
@@ -141,7 +142,7 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
 
     # Build all memory levels from generic specifications
     # Each peak MUST have matching measurement (strict 1:1 pairing)
-    memory_measured_map = Dict{String,Float64}()
+    memory_measured_map = Dict{String, Float64}()
 
     for (type_name, spec) in params.memory_specs
         if !isnothing(spec.peak)
@@ -258,7 +259,7 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         types_without_specific = String[]
         for roof in compute_roofs
             if !haskey(params.compute_specs, roof.name) ||
-               isnothing(params.compute_specs[roof.name].measured)
+                    isnothing(params.compute_specs[roof.name].measured)
                 push!(types_without_specific, roof.name)
             end
         end
@@ -297,10 +298,10 @@ end
 Generate output filename based on CPU, topology, plot type, and format.
 """
 function generate_output_filename(
-    params::RooflineParams,
-    hierarchical::Bool,
-    format::String = "png",
-)
+        params::RooflineParams,
+        hierarchical::Bool,
+        format::String = "png",
+    )
     topo_clean = replace(lowercase(params.topology), " " => "_")
     cpu_clean = replace(params.cpu_name, " " => "_", "-" => "_")
     prefix = hierarchical ? "roofline_hierarchical" : "roofline"

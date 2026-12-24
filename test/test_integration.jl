@@ -499,9 +499,9 @@ end
     # Memory colors should be from MEMORY_COLORS (cool tones)
     # Compute colors should be from COMPUTE_COLORS (warm tones)
     @test memory_colors[1] in
-          [:blue, :darkgreen, :purple, :teal, :navy, :indigo, :steelblue, :darkslateblue]
+        [:blue, :darkgreen, :purple, :teal, :navy, :indigo, :steelblue, :darkslateblue]
     @test compute_colors[1] in
-          [:red, :darkorange, :brown, :crimson, :chocolate, :firebrick, :maroon, :sienna]
+        [:red, :darkorange, :brown, :crimson, :chocolate, :firebrick, :maroon, :sienna]
 end
 
 @testset "End-to-End: Custom Colors Example" begin
@@ -553,7 +553,7 @@ end
     # Default compute colors are warm tones (reds, oranges, browns)
     # Our custom compute colors (orange, purple) include purple which is not in default compute palette
     @test :purple ∉
-          [:red, :darkorange, :brown, :crimson, :chocolate, :firebrick, :maroon, :sienna]
+        [:red, :darkorange, :brown, :crimson, :chocolate, :firebrick, :maroon, :sienna]
 
     filename = "custom_colors_example"
 

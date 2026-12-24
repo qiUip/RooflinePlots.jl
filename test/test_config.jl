@@ -331,7 +331,7 @@ end
     # Expected: "roofline_hierarchical_Intel_Core_i7_9700K_8cores_numa_socket.png"
     filename_hier = generate_output_filename(params, true)
     @test filename_hier ==
-          "roofline_hierarchical_Intel_Core_i7_9700K_8cores_numa_socket.png"
+        "roofline_hierarchical_Intel_Core_i7_9700K_8cores_numa_socket.png"
 
     # Test simple mode filename
     # Expected: "roofline_Intel_Core_i7_9700K_8cores_numa_socket.png"

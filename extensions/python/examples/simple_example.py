@@ -16,13 +16,13 @@ from pathlib import Path
 repo_root = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(repo_root))
 
-from extensions.python.python_utils import RooflinePlotter
+from extensions.python.python_utils import RooflinePlotter  # noqa: E402 (requires repo path)
 
 
 def main():
-    print("="*70)
+    print("=" * 70)
     print("Simple Roofline Plot Example")
-    print("="*70)
+    print("=" * 70)
     print()
 
     # Create plotter and initialize Julia
@@ -36,12 +36,12 @@ def main():
             "DRAM": (204.8, 180.5)  # Peak: 204.8 GB/s, Measured: 180.5 GB/s
         },
         compute={
-            "DP": (2150.4, 1245.2)   # Peak: 2150.4 GFLOP/s, Measured: 1245.2 GFLOP/s
+            "DP": (2150.4, 1245.2)  # Peak: 2150.4 GFLOP/s, Measured: 1245.2 GFLOP/s
         },
         num_cores=64,
         cpu_name="AMD EPYC 7713",
         app_name="Simple Python Example",
-        topology="Dual Socket"
+        topology="Dual Socket",
     )
 
     # Save the plot
@@ -51,15 +51,15 @@ def main():
 
     # Print performance analysis
     print()
-    print("="*70)
+    print("=" * 70)
     print("PERFORMANCE ANALYSIS")
-    print("="*70)
+    print("=" * 70)
     plotter.print_table()
 
     # Get bottleneck analysis
     print()
     print(plotter.get_bottleneck())
-    print("="*70)
+    print("=" * 70)
 
 
 if __name__ == "__main__":

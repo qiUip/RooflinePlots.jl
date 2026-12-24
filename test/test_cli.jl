@@ -818,8 +818,8 @@ end
         @test occursin("Unknown option", err.value.msg)
         # Should mention at least one of the unknown options
         @test occursin("--table-style", err.value.msg) ||
-              occursin("--format-plot", err.value.msg) ||
-              occursin("--unknown-flag", err.value.msg)
+            occursin("--format-plot", err.value.msg) ||
+            occursin("--unknown-flag", err.value.msg)
     finally
         empty!(ARGS)
         append!(ARGS, original_args)

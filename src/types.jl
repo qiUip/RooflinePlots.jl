@@ -11,7 +11,7 @@ Represents a compute performance ceiling in the Roofline Model.
 struct ComputeRoof
     name::String
     peak_flops::Float64
-    color::Union{Symbol,String}
+    color::Union{Symbol, String}
 end
 
 """
@@ -27,7 +27,7 @@ Represents a memory hierarchy level with its peak bandwidth.
 struct MemoryLevel
     name::String
     peak_bw::Float64
-    color::Union{Symbol,String}
+    color::Union{Symbol, String}
 end
 
 """
@@ -91,14 +91,14 @@ Combined measurements allow a single measured value to apply to multiple compute
 struct RooflineParams
     memory_specs::Dict{
         String,
-        @NamedTuple{peak::Union{Float64,Nothing},measured::Union{Float64,Nothing}}
+        @NamedTuple{peak::Union{Float64, Nothing}, measured::Union{Float64, Nothing}},
     }
     compute_specs::Dict{
         String,
-        @NamedTuple{peak::Union{Float64,Nothing},measured::Union{Float64,Nothing}}
+        @NamedTuple{peak::Union{Float64, Nothing}, measured::Union{Float64, Nothing}},
     }
-    combined_flops::Union{Float64,Nothing}
-    combined_flops_groups::Vector{Tuple{Vector{String},Float64}}
+    combined_flops::Union{Float64, Nothing}
+    combined_flops_groups::Vector{Tuple{Vector{String}, Float64}}
     num_cores::Int
     topology::String
     cpu_name::String
@@ -125,19 +125,19 @@ OutputOptions(plot_format="pdf", table_format="markdown")
 struct OutputOptions
     force_simple::Bool
     table_format::String
-    mem_colors::Union{Vector{Union{Symbol,String}},Nothing}
-    compute_colors::Union{Vector{Union{Symbol,String}},Nothing}
+    mem_colors::Union{Vector{Union{Symbol, String}}, Nothing}
+    compute_colors::Union{Vector{Union{Symbol, String}}, Nothing}
     plot_format::String
 end
 
 # Outer constructor with keyword arguments and defaults
 function OutputOptions(;
-    force_simple::Bool = false,
-    table_format = "ascii",
-    mem_colors = nothing,
-    compute_colors = nothing,
-    plot_format = "svg",
-)
+        force_simple::Bool = false,
+        table_format = "ascii",
+        mem_colors = nothing,
+        compute_colors = nothing,
+        plot_format = "svg",
+    )
     # Convert to proper types, allowing flexible input
     table_format_str = String(table_format)
     plot_format_str = String(plot_format)
@@ -146,13 +146,13 @@ function OutputOptions(;
     mem_colors_typed = if isnothing(mem_colors)
         nothing
     else
-        Union{Symbol,String}[mem_colors...]
+        Union{Symbol, String}[mem_colors...]
     end
 
     compute_colors_typed = if isnothing(compute_colors)
         nothing
     else
-        Union{Symbol,String}[compute_colors...]
+        Union{Symbol, String}[compute_colors...]
     end
 
     return OutputOptions(

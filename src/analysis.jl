@@ -16,7 +16,7 @@ function determine_bottleneck(config::RooflineConfig)
     end
 
     # Categorize all measurements by (memory_level, compute_name) pairs
-    memory_bound = Dict{String,Set{String}}()  # memory_level => Set of compute_names that are memory-bound
+    memory_bound = Dict{String, Set{String}}()  # memory_level => Set of compute_names that are memory-bound
     compute_bound = Set{String}()  # Set of compute_names that are compute-bound
 
     for measurement in config.measurements

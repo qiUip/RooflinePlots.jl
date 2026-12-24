@@ -105,7 +105,7 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
 
     # Draw measurement points
     # Track unique points to avoid plotting duplicates for combined measurements
-    plotted_points = Set{Tuple{String,Float64,Float64}}()
+    plotted_points = Set{Tuple{String, Float64, Float64}}()
 
     # Determine if we need compute-colored strokes
     # Count distinct compute groups (individual types or combined groups)
@@ -151,7 +151,7 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
             plt,
             [ai],
             [measurement.flops],
-            label = "$(label_text) (AI=$(round(ai, digits=1)))",
+            label = "$(label_text) (AI=$(round(ai, digits = 1)))",
             markersize = 8,
             color = fill_color,
             markerstrokecolor = stroke_color,
@@ -172,7 +172,7 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
             y_pos = roof.peak_flops * offset_factor
         end
 
-        # Align all labels to the right with small offset 
+        # Align all labels to the right with small offset
         x_offset =
             config.simple_mode ? (xmax - xmin) * 0.03 : (log10(xmax) - log10(xmin)) * 0.03
         x_pos = config.simple_mode ? xmax - x_offset : xmax / (10^x_offset)
@@ -206,7 +206,7 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
 
         for memory in config.memory_levels
             idx = findfirst(m -> m.name == memory.name, config.memory_levels)
-            y_factor = 1.8 - (idx-1) * 0.25
+            y_factor = 1.8 - (idx - 1) * 0.25
             target_y = ymin * y_factor
             natural_label_x = target_y / memory.peak_bw
 
@@ -263,7 +263,7 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
 
     # Set axis limits
     xlims!(plt, xmin, xmax)
-    ylims!(plt, ymin, ymax)
+    return ylims!(plt, ymin, ymax)
 end
 
 """
@@ -308,10 +308,10 @@ end
 Create a Roofline plot directly from user parameters (convenience wrapper).
 """
 function create_roofline_plot(
-    params::RooflineParams,
-    output_opts::OutputOptions = OutputOptions();
-    show_ridges::Bool = true,
-)
+        params::RooflineParams,
+        output_opts::OutputOptions = OutputOptions();
+        show_ridges::Bool = true,
+    )
     config = params_to_config(params, output_opts)
     return create_roofline_plot(config, show_ridges = show_ridges)
 end

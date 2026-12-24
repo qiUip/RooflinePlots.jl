@@ -71,7 +71,7 @@ class RooflinePlotter:
         combined_groups: Optional[List[Tuple[List[str], float]]] = None,
         force_simple: bool = False,
         table_format: str = "markdown",
-        plot_format: str = "png"
+        plot_format: str = "png",
     ):
         """
         Create a Roofline plot with the given specifications.
@@ -114,7 +114,9 @@ class RooflinePlotter:
             combined_groups_jl = f"[{groups_str}]"
 
         # Create parameters
-        combined_flops_str = str(combined_flops) if combined_flops is not None else "nothing"
+        combined_flops_str = (
+            str(combined_flops) if combined_flops is not None else "nothing"
+        )
 
         params_code = f"""
         RooflineParams(
@@ -135,7 +137,7 @@ class RooflinePlotter:
         output_opts = self.jl.OutputOptions(
             force_simple=force_simple,
             table_format=table_format,
-            plot_format=plot_format
+            plot_format=plot_format,
         )
 
         # Generate configuration and plot
@@ -171,7 +173,9 @@ class RooflinePlotter:
             raise RuntimeError("No configuration created. Call create_plot() first.")
 
         io = self.jl.IOBuffer()
-        self.jl.redirect_stdout(lambda: self.jl.print_performance_table(self._config), io)
+        self.jl.redirect_stdout(
+            lambda: self.jl.print_performance_table(self._config), io
+        )
         return str(self.jl.String(self.jl.take_b(io)))
 
     def get_bottleneck(self) -> str:
@@ -219,7 +223,7 @@ def create_simple_plot(
     cpu_name: str,
     app_name: str,
     output_file: str = "roofline.png",
-    show_table: bool = True
+    show_table: bool = True,
 ) -> RooflinePlotter:
     """
     Convenience function for creating a simple single-level Roofline plot.
@@ -254,7 +258,7 @@ def create_simple_plot(
         compute={compute_type: (compute_peak, compute_measured)},
         num_cores=num_cores,
         cpu_name=cpu_name,
-        app_name=app_name
+        app_name=app_name,
     )
 
     plotter.save(output_file)

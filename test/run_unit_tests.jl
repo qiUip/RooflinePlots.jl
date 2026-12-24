@@ -44,7 +44,7 @@ end
 if filter_test === nothing
     # Run all unit tests
     @testset "Unit Tests" begin
-        for (key, (file, name)) in sort(collect(TEST_FILES), by = x->x[1])
+        for (key, (file, name)) in sort(collect(TEST_FILES), by = x -> x[1])
             @testset "$name" begin
                 include(file)
             end

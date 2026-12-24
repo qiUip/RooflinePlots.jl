@@ -45,14 +45,14 @@ function parse_commandline()
     # Initialize result structures
     memory_specs = Dict{
         String,
-        @NamedTuple{peak::Union{Float64,Nothing},measured::Union{Float64,Nothing}}
+        @NamedTuple{peak::Union{Float64, Nothing}, measured::Union{Float64, Nothing}},
     }()
     compute_specs = Dict{
         String,
-        @NamedTuple{peak::Union{Float64,Nothing},measured::Union{Float64,Nothing}}
+        @NamedTuple{peak::Union{Float64, Nothing}, measured::Union{Float64, Nothing}},
     }()
     combined_flops = nothing
-    combined_flops_groups = Tuple{Vector{String},Float64}[]
+    combined_flops_groups = Tuple{Vector{String}, Float64}[]
 
     # Metadata
     num_cores = nothing
@@ -143,7 +143,7 @@ function parse_commandline()
                     simple_parts = String.(split(type_part, "-"))
 
                     if length(simple_parts) >= 2 &&
-                       all(p -> haskey(compute_specs, p) && !isempty(p), simple_parts)
+                            all(p -> haskey(compute_specs, p) && !isempty(p), simple_parts)
                         # All parts exist as defined types - this is a combined measurement
                         push!(combined_flops_groups, (simple_parts, value))
                     else
@@ -169,7 +169,7 @@ function parse_commandline()
             # Combined measurement for ALL types: --measured-flops=720
             value_str =
                 startswith(arg, "--measured-flops=") ? split(arg, "=", limit = 2)[2] :
-                ARGS[i+1]
+                ARGS[i + 1]
             combined_flops = parse(Float64, value_str)
             validate_positive(combined_flops, "--measured-flops")
             if !startswith(arg, "--measured-flops=")
@@ -180,7 +180,7 @@ function parse_commandline()
 
         elseif arg == "--num-cores" || startswith(arg, "--num-cores=")
             value_str =
-                startswith(arg, "--num-cores=") ? split(arg, "=", limit = 2)[2] : ARGS[i+1]
+                startswith(arg, "--num-cores=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             num_cores = parse(Int, value_str)
             validate_positive(num_cores, "--num-cores")
             if !startswith(arg, "--num-cores=")
@@ -191,7 +191,7 @@ function parse_commandline()
 
         elseif arg == "--topology" || startswith(arg, "--topology=")
             value_str =
-                startswith(arg, "--topology=") ? split(arg, "=", limit = 2)[2] : ARGS[i+1]
+                startswith(arg, "--topology=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             topology = value_str
             if !startswith(arg, "--topology=")
                 push!(processed, i + 1)
@@ -201,7 +201,7 @@ function parse_commandline()
 
         elseif arg == "--cpu-name" || startswith(arg, "--cpu-name=")
             value_str =
-                startswith(arg, "--cpu-name=") ? split(arg, "=", limit = 2)[2] : ARGS[i+1]
+                startswith(arg, "--cpu-name=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             cpu_name = value_str
             if !startswith(arg, "--cpu-name=")
                 push!(processed, i + 1)
@@ -211,7 +211,7 @@ function parse_commandline()
 
         elseif arg == "--app-name" || startswith(arg, "--app-name=")
             value_str =
-                startswith(arg, "--app-name=") ? split(arg, "=", limit = 2)[2] : ARGS[i+1]
+                startswith(arg, "--app-name=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             app_name = value_str
             if !startswith(arg, "--app-name=")
                 push!(processed, i + 1)
@@ -220,12 +220,12 @@ function parse_commandline()
             push!(processed, i)
 
         elseif arg == "--output" ||
-               arg == "-o" ||
-               startswith(arg, "--output=") ||
-               startswith(arg, "-o=")
+                arg == "-o" ||
+                startswith(arg, "--output=") ||
+                startswith(arg, "-o=")
             value_str =
                 startswith(arg, "--output=") ? split(arg, "=", limit = 2)[2] :
-                startswith(arg, "-o=") ? split(arg, "=", limit = 2)[2] : ARGS[i+1]
+                startswith(arg, "-o=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             output = value_str
             if !contains(arg, "=")
                 push!(processed, i + 1)
@@ -252,7 +252,7 @@ function parse_commandline()
         elseif arg == "--table-format" || startswith(arg, "--table-format=")
             value_str =
                 startswith(arg, "--table-format=") ? split(arg, "=", limit = 2)[2] :
-                ARGS[i+1]
+                ARGS[i + 1]
             if value_str in ["ascii", "org", "markdown", "csv"]
                 table_format = value_str
             else
@@ -272,7 +272,7 @@ function parse_commandline()
 
         elseif arg == "--mem-colors" || startswith(arg, "--mem-colors=")
             value_str =
-                startswith(arg, "--mem-colors=") ? split(arg, "=", limit = 2)[2] : ARGS[i+1]
+                startswith(arg, "--mem-colors=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             # Import parse_color_palette from config module
             mem_colors = RooflinePlots.parse_color_palette(value_str)
             if !startswith(arg, "--mem-colors=")
@@ -284,7 +284,7 @@ function parse_commandline()
         elseif arg == "--compute-colors" || startswith(arg, "--compute-colors=")
             value_str =
                 startswith(arg, "--compute-colors=") ? split(arg, "=", limit = 2)[2] :
-                ARGS[i+1]
+                ARGS[i + 1]
             # Import parse_color_palette from config module
             compute_colors = RooflinePlots.parse_color_palette(value_str)
             if !startswith(arg, "--compute-colors=")
@@ -296,7 +296,7 @@ function parse_commandline()
         elseif arg == "--plot-format" || startswith(arg, "--plot-format=")
             value_str =
                 startswith(arg, "--plot-format=") ? split(arg, "=", limit = 2)[2] :
-                ARGS[i+1]
+                ARGS[i + 1]
             if value_str in ["png", "pdf", "svg"]
                 plot_format = value_str
             else
@@ -337,8 +337,8 @@ function parse_commandline()
     if !isempty(unrecognized)
         error(
             "Unknown option(s): " *
-            join(unrecognized, ", ") *
-            "\n\nUse --help to see available options.",
+                join(unrecognized, ", ") *
+                "\n\nUse --help to see available options.",
         )
     end
 
@@ -378,72 +378,72 @@ end
 Print help message for CLI.
 """
 function print_help()
-    println(
+    return println(
         """
-Roofline Model Analysis - Dynamic Type Support
+        Roofline Model Analysis - Dynamic Type Support
 
-Usage: julia roofline.jl [OPTIONS]
+        Usage: julia roofline.jl [OPTIONS]
 
-Memory Bandwidth (any type name):
-  --peak-bw-<TYPE>=<value>      Peak bandwidth for <TYPE> (GB/s)
-  --measured-bw-<TYPE>=<value>  Measured bandwidth for <TYPE> (GB/s)
+        Memory Bandwidth (any type name):
+          --peak-bw-<TYPE>=<value>      Peak bandwidth for <TYPE> (GB/s)
+          --measured-bw-<TYPE>=<value>  Measured bandwidth for <TYPE> (GB/s)
 
-  Examples: --peak-bw-DRAM=204.8, --peak-bw-HBM=1200, --peak-bw-L3=96.42
-  Note: Each --peak-bw-<TYPE> requires matching --measured-bw-<TYPE>
+          Examples: --peak-bw-DRAM=204.8, --peak-bw-HBM=1200, --peak-bw-L3=96.42
+          Note: Each --peak-bw-<TYPE> requires matching --measured-bw-<TYPE>
 
-Compute Performance (any type name):
-  --peak-flops-<TYPE>=<value>       Peak FLOPS for <TYPE> (GFLOP/s)
-  --measured-flops-<TYPE>=<value>   Measured FLOPS for <TYPE> (GFLOP/s)
-  --measured-flops=<value>          Combined measurement (applies to all types)
-  --measured-flops-<T1>-<T2>=<val>  Combined measurement for specific types
+        Compute Performance (any type name):
+          --peak-flops-<TYPE>=<value>       Peak FLOPS for <TYPE> (GFLOP/s)
+          --measured-flops-<TYPE>=<value>   Measured FLOPS for <TYPE> (GFLOP/s)
+          --measured-flops=<value>          Combined measurement (applies to all types)
+          --measured-flops-<T1>-<T2>=<val>  Combined measurement for specific types
 
-  Examples: --peak-flops-DP=1404.9, --peak-flops-TENSOR=5000
-            --measured-flops=720 (applies to all compute types)
-            --measured-flops-DP-SP=720 (applies to DP and SP only)
+          Examples: --peak-flops-DP=1404.9, --peak-flops-TENSOR=5000
+                    --measured-flops=720 (applies to all compute types)
+                    --measured-flops-DP-SP=720 (applies to DP and SP only)
 
-Optional:
-  --num-cores=<N>           Number of cores (default: omitted from filename)
-  --topology=<str>          Topology description (default: "Topology")
-  --cpu-name=<str>          CPU model name (default: "CPU")
-  --app-name=<str>          Application name (default: "Application")
-  --output=<fil>, -o <file> Output filename (auto-generated if not specified)
-  --quiet, -q               Suppress table output
-  --show, -s                Display plot window
-  --hide-ridges             Hide ridge point lines
-  --force-simple            Force linear mode
-  --table-format=<fmt>      Table format: ascii, org, markdown, or csv (default: ascii)
-  --save-table              Save table to file (.dat/.org/.md/.csv based on format)
-  --plot-format=<fmt>       Plot format: png, pdf, or svg (default: png)
-  --mem-colors=<colors>     Comma-separated memory color palette (color names or hex)
-  --compute-colors=<colors> Comma-separated compute color palette (color names or hex)
-  --help, -h                Show this help message
+        Optional:
+          --num-cores=<N>           Number of cores (default: omitted from filename)
+          --topology=<str>          Topology description (default: "Topology")
+          --cpu-name=<str>          CPU model name (default: "CPU")
+          --app-name=<str>          Application name (default: "Application")
+          --output=<fil>, -o <file> Output filename (auto-generated if not specified)
+          --quiet, -q               Suppress table output
+          --show, -s                Display plot window
+          --hide-ridges             Hide ridge point lines
+          --force-simple            Force linear mode
+          --table-format=<fmt>      Table format: ascii, org, markdown, or csv (default: ascii)
+          --save-table              Save table to file (.dat/.org/.md/.csv based on format)
+          --plot-format=<fmt>       Plot format: png, pdf, or svg (default: png)
+          --mem-colors=<colors>     Comma-separated memory color palette (color names or hex)
+          --compute-colors=<colors> Comma-separated compute color palette (color names or hex)
+          --help, -h                Show this help message
 
-Color Options:
-  Customize visualization colors using --mem-colors and --compute-colors.
+        Color Options:
+          Customize visualization colors using --mem-colors and --compute-colors.
 
-  Formats supported:
-    - Color names: red, blue, darkgreen, purple, etc.
-    - Hex colors: #FF5733, #3498DB, #2ECC71, etc.
+          Formats supported:
+            - Color names: red, blue, darkgreen, purple, etc.
+            - Hex colors: #FF5733, #3498DB, #2ECC71, etc.
 
-  Examples:
-    --mem-colors=cyan,magenta,yellow
-    --compute-colors=#FF5733,#C70039,#900C3F
-    --mem-colors=blue,#3498DB,teal
+          Examples:
+            --mem-colors=cyan,magenta,yellow
+            --compute-colors=#FF5733,#C70039,#900C3F
+            --mem-colors=blue,#3498DB,teal
 
-  Colors are applied to peaks in sort order (memory: fastest first, compute: lowest first).
-  If fewer colors than peaks, remaining peaks use default colors.
+          Colors are applied to peaks in sort order (memory: fastest first, compute: lowest first).
+          If fewer colors than peaks, remaining peaks use default colors.
 
-Examples:
+        Examples:
 
-L3+L1 with combined DP/SP measurement:
-  julia roofline.jl --peak-flops-DP=1404.9 --peak-flops-SP=2809 \\
-    --measured-flops=720 --peak-bw-L3=96.42 --measured-bw-L3=21.89 \\
-    --peak-bw-L1=1312 --measured-bw-L1=185 --num-cores=24
+        L3+L1 with combined DP/SP measurement:
+          julia roofline.jl --peak-flops-DP=1404.9 --peak-flops-SP=2809 \\
+            --measured-flops=720 --peak-bw-L3=96.42 --measured-bw-L3=21.89 \\
+            --peak-bw-L1=1312 --measured-bw-L1=185 --num-cores=24
 
-Custom types (HBM, TENSOR):
-  julia roofline.jl --peak-flops-TENSOR=5000 --measured-flops-TENSOR=4200 \\
-    --peak-bw-HBM=1200 --measured-bw-HBM=950 --num-cores=128
-""",
+        Custom types (HBM, TENSOR):
+          julia roofline.jl --peak-flops-TENSOR=5000 --measured-flops-TENSOR=4200 \\
+            --peak-bw-HBM=1200 --measured-bw-HBM=950 --num-cores=128
+        """,
     )
 end
 
@@ -536,7 +536,7 @@ function run_cli()
     savefig(plt, output_file)
 
     # Save table to file if requested
-    if args["save_table"]
+    return if args["save_table"]
         # Generate table filename based on plot filename
         base_name = splitext(output_file)[1]  # Remove .png extension
         table_ext = get_table_file_extension(args["table_format"])
