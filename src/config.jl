@@ -66,17 +66,15 @@ function parse_color_palette(palette_str::AbstractString)
     return colors
 end
 
-"""
-    assign_colors!(items::Vector{T}, user_colors, default_palette, constructor)
+with_color(roof::ComputeRoof, color) = ComputeRoof(roof.name, roof.peak_flops, color)
+with_color(level::MemoryLevel, color) = MemoryLevel(level.name, level.peak_bw, color)
 
-Assign colors to items from user palette or default palette, reconstructing items with assigned colors.
 """
-function assign_colors!(
-        items::Vector{T},
-        user_colors,
-        default_palette,
-        constructor,
-    ) where {T}
+    assign_colors!(items, user_colors, default_palette)
+
+Assign colors to items from the user palette or default palette.
+"""
+function assign_colors!(items, user_colors, default_palette)
     for (i, item) in enumerate(items)
         color = if !isnothing(user_colors) && i <= length(user_colors)
             user_colors[i]
@@ -84,7 +82,7 @@ function assign_colors!(
             color_idx = mod1(i, length(default_palette))
             default_palette[color_idx]
         end
-        items[i] = constructor(item, color)
+        items[i] = with_color(item, color)
     end
     return
 end
@@ -173,7 +171,6 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         memory_levels,
         output_opts.mem_colors,
         MEMORY_COLORS,
-        (ml, color) -> MemoryLevel(ml.name, ml.peak_bw, color),
     )
 
     # Determine the primary (slowest/main) memory level - used for initial measurements
@@ -197,7 +194,6 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         compute_roofs,
         output_opts.compute_colors,
         COMPUTE_COLORS,
-        (roof, color) -> ComputeRoof(roof.name, roof.peak_flops, color),
     )
 
     # Create initial measurements at primary memory level
@@ -283,6 +279,7 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         params.cpu_name,
         params.app_name,
         simple_mode,
+        output_opts.show_ridges,
         output_opts.table_format,
     )
 end
@@ -293,21 +290,31 @@ function params_to_config(params::RooflineParams)
 end
 
 """
-    generate_output_filename(params::RooflineParams, hierarchical::Bool, format::String="png") -> String
+    generate_output_filename(params::RooflineParams, hierarchical::Bool, format::AbstractString="png") -> String
+    generate_output_filename(config::RooflineConfig, format::AbstractString="png") -> String
 
 Generate output filename based on CPU, topology, plot type, and format.
+For a prepared configuration, the plot type is determined by its display mode.
 """
 function generate_output_filename(
         params::RooflineParams,
         hierarchical::Bool,
-        format::String = "png",
+        format::AbstractString = "png",
     )
-    topo_clean = replace(lowercase(params.topology), " " => "_")
-    cpu_clean = replace(params.cpu_name, " " => "_", "-" => "_")
+    return output_filename(params, hierarchical, format)
+end
+
+function generate_output_filename(config::RooflineConfig, format::AbstractString = "png")
+    return output_filename(config, !config.simple_mode, format)
+end
+
+function output_filename(source::Union{RooflineParams, RooflineConfig}, hierarchical::Bool, format::AbstractString)
+    topo_clean = replace(lowercase(source.topology), " " => "_")
+    cpu_clean = replace(source.cpu_name, " " => "_", "-" => "_")
     prefix = hierarchical ? "roofline_hierarchical" : "roofline"
 
     # Include cores in filename only if specified (not default value of 1)
-    cores_str = params.num_cores > 1 ? "_$(params.num_cores)cores" : ""
+    cores_str = source.num_cores > 1 ? "_$(source.num_cores)cores" : ""
 
     return "$(prefix)_$(cpu_clean)$(cores_str)_$(topo_clean).$(format)"
 end

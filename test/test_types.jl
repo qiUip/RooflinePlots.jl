@@ -104,3 +104,7 @@ end
         "TestApp",
     )
 end
+
+@testset "OutputOptions defaults to PNG" begin
+    @test OutputOptions().plot_format == "png"
+end

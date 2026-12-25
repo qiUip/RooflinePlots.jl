@@ -412,17 +412,11 @@ end
         push!(ARGS, "--cpu-name=TestCPU")
         push!(ARGS, "--app-name=TestApp")
         push!(ARGS, "--quiet")  # Suppress console output
-        push!(ARGS, "--output=test_cli_output.png")
-
-        # Run CLI
-        run_cli()
-
-        # Verify output file was created
-        @test isfile("test_cli_output.png")
-        @test filesize("test_cli_output.png") > 1000  # Reasonable plot size
-
-        # Cleanup
-        rm("test_cli_output.png", force = true)
+        mktempdir() do dir
+            cd(run_cli, dir)
+            output = joinpath(dir, "roofline_TestCPU_test.png")
+            @test open(io -> read(io, 8), output) == UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+        end
     finally
         empty!(ARGS)
         append!(ARGS, original_args)
@@ -430,34 +424,34 @@ end
 end
 
 @testset "run_cli: With Table Save" begin
-    # Test run_cli() with --save-table
     original_args = copy(ARGS)
     try
-        empty!(ARGS)
-        push!(ARGS, "--peak-bw-DRAM=100.0")
-        push!(ARGS, "--measured-bw-DRAM=80.0")
-        push!(ARGS, "--peak-flops-DP=200.0")
-        push!(ARGS, "--measured-flops-DP=150.0")
-        push!(ARGS, "--topology=Test")
-        push!(ARGS, "--cpu-name=TestCPU")
-        push!(ARGS, "--app-name=TestApp")
-        push!(ARGS, "--quiet")
-        push!(ARGS, "--output=test_cli_with_table.png")
-        push!(ARGS, "--save-table")
-        push!(ARGS, "--table-format=markdown")
+        mktempdir() do dir
+            for quiet in (false, true)
+                output = joinpath(dir, quiet ? "quiet.png" : "verbose.png")
+                empty!(ARGS)
+                append!(
+                    ARGS, [
+                        "--peak-bw-DRAM=100.0", "--measured-bw-DRAM=80.0",
+                        "--peak-flops-DP=200.0", "--measured-flops-DP=150.0",
+                        "--topology=Test", "--cpu-name=TestCPU", "--app-name=TestApp",
+                        "--output=$output", "--save-table", "--table-format=csv",
+                    ]
+                )
+                quiet && push!(ARGS, "--quiet")
 
-        # Run CLI
-        run_cli()
-
-        # Verify both files were created
-        @test isfile("test_cli_with_table.png")
-        @test isfile("test_cli_with_table.md")
-        @test filesize("test_cli_with_table.png") > 1000
-        @test filesize("test_cli_with_table.md") > 100  # Table should have content
-
-        # Cleanup
-        rm("test_cli_with_table.png", force = true)
-        rm("test_cli_with_table.md", force = true)
+                console = mktemp() do _, io
+                    redirect_stdout(run_cli, io)
+                    seekstart(io)
+                    read(io, String)
+                end
+                table = read(splitext(output)[1] * ".csv", String)
+                @test filesize(output) > 1000
+                @test startswith(table, "Metric,Value\n")
+                @test occursin("Bottleneck", table)
+                @test console == (quiet ? "" : table * "\n")
+            end
+        end
     finally
         empty!(ARGS)
         append!(ARGS, original_args)

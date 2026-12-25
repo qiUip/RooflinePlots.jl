@@ -15,7 +15,9 @@ Requirements:
 Note: For visual examples, see extensions/python/examples/
 """
 
+import csv
 import sys
+from io import StringIO
 from pathlib import Path
 
 # Add extensions directory to path
@@ -204,9 +206,24 @@ def test_output_formats():
             app_name=f"Test {table_format}",
             table_format=table_format,
         )
-        assert plotter._config is not None, (
-            f"Config should be created for {table_format} format"
-        )
+        table = plotter.get_table()
+        assert "Measured DP Compute" in table, f"Missing compute row in {table_format}"
+        assert "Bottleneck" in table, f"Missing analysis in {table_format}"
+        assert table.startswith("Metric,Value\n") == (table_format == "csv")
+
+        if table_format == "csv":
+            # A frontend can append a metric measured outside RooflinePlots.
+            frontend_table = table + "Total memory utilisation,62.5%\n"
+            rows = list(csv.DictReader(StringIO(frontend_table)))
+            assert rows[-2] == {
+                "Metric": "Bottleneck",
+                "Value": "Memory-bound (DP/DRAM)",
+            }
+            assert rows[-1] == {
+                "Metric": "Total memory utilisation",
+                "Value": "62.5%",
+            }
+            assert plotter.get_table() == table
 
     # Test different plot formats
     for plot_format in ["png", "pdf", "svg"]:

@@ -68,6 +68,7 @@ struct RooflineConfig
     cpu_name::String
     app_name::String
     simple_mode::Bool
+    show_ridges::Bool
     table_format::String
 end
 
@@ -112,6 +113,7 @@ Visualization and output formatting options for Roofline plots and tables.
 
 # Fields
 - `force_simple`: Force linear scale plotting instead of log-log (default: false)
+- `show_ridges`: Draw ridge lines at the bandwidth/compute intersections (default: true)
 - `table_format`: Table format: "ascii", "org", "markdown", or "csv" (default: "ascii")
 - `mem_colors`: Custom color palette for memory levels (optional)
 - `compute_colors`: Custom color palette for compute types (optional)
@@ -124,6 +126,7 @@ OutputOptions(plot_format="pdf", table_format="markdown")
 """
 struct OutputOptions
     force_simple::Bool
+    show_ridges::Bool
     table_format::String
     mem_colors::Union{Vector{Union{Symbol, String}}, Nothing}
     compute_colors::Union{Vector{Union{Symbol, String}}, Nothing}
@@ -133,10 +136,11 @@ end
 # Outer constructor with keyword arguments and defaults
 function OutputOptions(;
         force_simple::Bool = false,
+        show_ridges::Bool = true,
         table_format = "ascii",
         mem_colors = nothing,
         compute_colors = nothing,
-        plot_format = "svg",
+        plot_format = "png",
     )
     # Convert to proper types, allowing flexible input
     table_format_str = String(table_format)
@@ -157,6 +161,7 @@ function OutputOptions(;
 
     return OutputOptions(
         force_simple,
+        show_ridges,
         table_format_str,
         mem_colors_typed,
         compute_colors_typed,

@@ -23,6 +23,7 @@
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -51,6 +52,7 @@ end
         "NUMA",
         "Intel Xeon",
         "TestApp",
+        true,
         true,
         "ascii",
     )
@@ -83,6 +85,7 @@ end
         "Intel Xeon",
         "TestApp",
         false,
+        true,
         "ascii",
     )
 
@@ -114,6 +117,7 @@ end
         "Intel Xeon",
         "TestApp",
         false,
+        true,
         "ascii",
     )
 
@@ -143,6 +147,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -165,6 +170,7 @@ end
         "NUMA",
         "Intel Xeon",
         "TestApp",
+        true,
         true,
         "ascii",
     )
@@ -194,6 +200,7 @@ end
         "Intel Xeon",
         "TestApp",
         false,
+        true,
         "ascii",
     )
 

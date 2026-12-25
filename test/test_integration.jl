@@ -60,13 +60,17 @@ mkpath(TEST_EXAMPLES_DIR)
     @test isfile(table_file)
 
     # Test: plot generation
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 
     output_file = joinpath(TEST_EXAMPLES_DIR, string(filename, ".svg"))
     savefig(plt, output_file)
     @test isfile(output_file)
     @test filesize(output_file) > 10_000  # Reasonable plot size
+
+    png_file = joinpath(TEST_EXAMPLES_DIR, "$filename.png")
+    savefig(plt, png_file)
+    @test open(io -> read(io, 8), png_file) == UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 end
 
 @testset "End-to-End: Hierarchical L2+DRAM with DP+SP" begin
@@ -120,7 +124,7 @@ end
     @test isfile(table_file)
 
     # Test: plot generation
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     output_file = joinpath(TEST_EXAMPLES_DIR, string(filename, ".svg"))
     savefig(plt, output_file)
     @test isfile(output_file)
@@ -187,7 +191,7 @@ end
     @test isfile(table_file)
 
     # Test: plot generation
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     output_file = joinpath(TEST_EXAMPLES_DIR, string(filename, ".svg"))
     savefig(plt, output_file)
     @test isfile(output_file)
@@ -248,7 +252,7 @@ end
     @test isfile(table_file)
 
     # Test: plot generation
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     output_file = joinpath(TEST_EXAMPLES_DIR, string(filename, ".svg"))
     savefig(plt, output_file)
     @test isfile(output_file)
@@ -313,7 +317,7 @@ end
     @test isfile(table_file)
 
     # Test: plot generation
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     output_file = joinpath(TEST_EXAMPLES_DIR, string(filename, ".svg"))
     savefig(plt, output_file)
     @test isfile(output_file)
@@ -385,7 +389,7 @@ end
     @test isfile(table_file)
 
     # Test: plot generation
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     output_file = joinpath(TEST_EXAMPLES_DIR, string(filename, ".svg"))
     savefig(plt, output_file)
     @test isfile(output_file)
@@ -558,7 +562,7 @@ end
     filename = "custom_colors_example"
 
     # Test: plot generation with custom colors
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 
     # Save SVG for color verification

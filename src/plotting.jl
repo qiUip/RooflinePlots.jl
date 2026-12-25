@@ -5,55 +5,111 @@ Plotting module for Roofline Model visualization.
 using Plots
 using Printf
 
+abstract type PlotAxes end
+struct LinearAxes <: PlotAxes end
+struct LogLogAxes <: PlotAxes end
+
+plot_axes(config::RooflineConfig) = config.simple_mode ? LinearAxes() : LogLogAxes()
+
+function axis_limits(axes::PlotAxes, top, bottom, fastest, slowest, measurements)
+    ymin = min(bottom, isempty(measurements) ? bottom : minimum(m -> m.flops, measurements)) * 0.5
+    ymax = top * 1.2
+    ai_bounds = isempty(measurements) ? nothing : extrema(calculate_arithmetic_intensity, measurements)
+    xmin, xmax = horizontal_limits(axes, top, bottom, fastest, slowest, ai_bounds)
+    return xmin, xmax, ymin, ymax
+end
+
+horizontal_policy(::LinearAxes, top, bottom) =
+    (;
+    lower_roof = bottom, lower_factor = 0.2, upper_factor = 2.0,
+    measured_factor = 1.5, floor = 0.5, min_span = 5.0,
+)
+horizontal_policy(::LogLogAxes, top, bottom) =
+    (;
+    lower_roof = top, lower_factor = 0.15, upper_factor = 5.0,
+    measured_factor = 10.0, floor = 0.1, min_span = nothing,
+)
+
+function horizontal_limits(axes::PlotAxes, top, bottom, fastest, slowest, ai_bounds)
+    policy = horizontal_policy(axes, top, bottom)
+    xmin = policy.lower_roof / fastest * policy.lower_factor
+    xmax = top / slowest * policy.upper_factor
+    if !isnothing(ai_bounds)
+        xmin = min(xmin, ai_bounds[1] * 0.5)
+        xmax = max(xmax, ai_bounds[2] * policy.measured_factor)
+    end
+    xmin = max(policy.floor, xmin)
+    if !isnothing(policy.min_span) && xmax - xmin < policy.min_span
+        xmax = xmin + policy.min_span
+    end
+    return xmin, xmax
+end
+
+compute_label_position(::LinearAxes, roof, xmin, xmax, ymin, ymax) =
+    (xmax - (xmax - xmin) * 0.03, roof.peak_flops + (ymax - ymin) * 0.02)
+compute_label_position(::LogLogAxes, roof, xmin, xmax, ymin, ymax) =
+    (xmax / (10^((log10(xmax) - log10(xmin)) * 0.03)), roof.peak_flops * 1.03)
+
+function memory_label_position(::LinearAxes, memory, idx, top_roof, xmin, ymin)
+    ridge_x = top_roof / memory.peak_bw
+    label_x = xmin + (ridge_x - xmin) * 0.4
+    return label_x, memory.peak_bw * label_x * 1.06
+end
+
+function memory_label_position(::LogLogAxes, memory, idx, top_roof, xmin, ymin)
+    target_y = ymin * (1.8 - (idx - 1) * 0.25)
+    label_x = target_y / memory.peak_bw
+    if label_x >= xmin * 1.1
+        return label_x, target_y * 1.06
+    end
+    label_x = xmin * 1.2
+    return label_x, label_x * memory.peak_bw * 1.06
+end
+
+struct BandwidthLabelPosition
+    x::Float64
+    y::Float64
+    bandwidth::Float64
+end
+
+function bandwidth_direction(sp::Plots.Subplot{Plots.GRBackend}, bandwidth)
+    xmin, xmax = Plots.xlims(sp)
+    x1, y1 = Plots.GR.wctondc(xmin, bandwidth * xmin)
+    x2, y2 = Plots.GR.wctondc(xmax, bandwidth * xmax)
+    return x2 - x1, y2 - y1
+end
+
+# GR's final viewport is available when resolving annotations.
+function Plots.locate_annotation(
+        sp::Plots.Subplot{Plots.GRBackend}, pos::Tuple{BandwidthLabelPosition}, label::Plots.PlotText,
+    )
+    position = only(pos)
+    dx, dy = bandwidth_direction(sp, position.bandwidth)
+    rotation = dx < 0 ? atand(-dy, -dx) : atand(dy, dx)
+    return position.x, position.y, text(label, Plots.font(label.font; rotation))
+end
+
+memory_label(::LinearAxes, memory) = @sprintf("%s: %.1f GB/s", memory.name, memory.peak_bw)
+memory_label(::LogLogAxes, memory) = @sprintf("%s: %.0f GB/s", memory.name, memory.peak_bw)
+
 """
-    plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool=true)
+    plot_roofline!(plt, config::RooflineConfig)
 
-Add Roofline elements (roofs, memory lines, ridges, measurements, labels) to an existing plot.
+Add Roofline elements to an existing GR plot. The plot's axis scales are unchanged.
 """
-function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
-    top_roof = maximum(r -> r.peak_flops, config.compute_roofs)
-    bottom_roof = minimum(r -> r.peak_flops, config.compute_roofs)
-    fastest_memory = maximum(m -> m.peak_bw, config.memory_levels)
-    slowest_memory = minimum(m -> m.peak_bw, config.memory_levels)
-
-    # Calculate dynamic axis limits based on actual data
-    # ymin: Use 50% of bottom roof or lowest measurement, whichever is lower
-    min_measurement_flops =
-        isempty(config.measurements) ? bottom_roof :
-        minimum(m -> m.flops, config.measurements)
-    ymin = min(bottom_roof, min_measurement_flops) * 0.5
-
-    ymax = top_roof * 1.2
-
-    # xmin: Based on ridge point of fastest memory or measurements
-    if !isempty(config.measurements)
-        min_ai = minimum(m -> m.flops / m.bandwidth, config.measurements)
-        xmin =
-            config.simple_mode ?
-            max(0.5, min(bottom_roof / fastest_memory * 0.2, min_ai * 0.5)) :
-            max(0.1, min((top_roof / fastest_memory) * 0.15, min_ai * 0.5))
-    else
-        xmin =
-            config.simple_mode ? max(0.5, bottom_roof / fastest_memory * 0.2) :
-            max(0.1, (top_roof / fastest_memory) * 0.15)
+function plot_roofline!(plt, config::RooflineConfig)
+    if !(plt isa Union{Plots.Plot{Plots.GRBackend}, Plots.Subplot{Plots.GRBackend}})
+        throw(ArgumentError("Roofline plots require GR. Call Plots.gr() before creating the destination plot."))
     end
+    return draw_roofline!(plt, config, plot_axes(config))
+end
 
-    # xmax: Based on ridge point of slowest memory or measurements
-    if !isempty(config.measurements)
-        max_ai = maximum(m -> m.flops / m.bandwidth, config.measurements)
-        # In simple mode, cap based on data; in log-log mode, extend further for visibility
-        xmax =
-            config.simple_mode ? max(top_roof / slowest_memory * 2.0, max_ai * 1.5) :
-            max(top_roof / slowest_memory * 5.0, max_ai * 10.0)
-    else
-        xmax =
-            config.simple_mode ? top_roof / slowest_memory * 2.0 :
-            top_roof / slowest_memory * 5.0
-    end
-
-    if config.simple_mode && xmax - xmin < 5
-        xmax = xmin + 5
-    end
+function draw_roofline!(plt, config::RooflineConfig, axes::PlotAxes)
+    bottom_roof, top_roof = extrema(r -> r.peak_flops, config.compute_roofs)
+    slowest_memory, fastest_memory = extrema(m -> m.peak_bw, config.memory_levels)
+    xmin, xmax, ymin, ymax = axis_limits(
+        axes, top_roof, bottom_roof, fastest_memory, slowest_memory, config.measurements
+    )
 
     # Draw memory bandwidth lines
     for memory in config.memory_levels
@@ -82,10 +138,10 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
     end
 
     # Draw ridge point lines (vertical dashed lines)
-    if show_ridges
+    if config.show_ridges
         for roof in config.compute_roofs
             for memory in config.memory_levels
-                ridge_ai = roof.peak_flops / memory.peak_bw
+                ridge_ai = ridge_point(roof, memory)
                 # Only draw if ridge point is within visible range
                 if ridge_ai >= xmin && ridge_ai <= xmax
                     plot!(
@@ -161,21 +217,7 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
 
     # Add labels for compute roofs
     for roof in config.compute_roofs
-        # Use consistent visual offset as percentage of y-axis range
-        # Simple mode: 2% of y-range for consistent visual spacing regardless of roof values
-        # Log-log mode: 3% offset from roof value
-        if config.simple_mode
-            offset_y = (ymax - ymin) * 0.02
-            y_pos = roof.peak_flops + offset_y
-        else
-            offset_factor = 1.03
-            y_pos = roof.peak_flops * offset_factor
-        end
-
-        # Align all labels to the right with small offset
-        x_offset =
-            config.simple_mode ? (xmax - xmin) * 0.03 : (log10(xmax) - log10(xmin)) * 0.03
-        x_pos = config.simple_mode ? xmax - x_offset : xmax / (10^x_offset)
+        x_pos, y_pos = compute_label_position(axes, roof, xmin, xmax, ymin, ymax)
 
         annotate!(
             plt,
@@ -192,73 +234,13 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
     end
 
     # Add labels for memory levels
-    if !config.simple_mode
-        # Log-log mode: calculate rotation based on visual slope
-        log_y_range = log10(ymax) - log10(ymin)
-        log_x_range = log10(xmax) - log10(xmin)
-
-        # Calculate visual slope for bandwidth lines on log-log plot
-        # Effective plot area after margins: ~850x540 pixels
-        effective_width = 850.0
-        effective_height = 540.0
-        visual_slope = (effective_height / log_y_range) / (effective_width / log_x_range)
-        rotation = rad2deg(atan(visual_slope))
-
-        for memory in config.memory_levels
-            idx = findfirst(m -> m.name == memory.name, config.memory_levels)
-            y_factor = 1.8 - (idx - 1) * 0.25
-            target_y = ymin * y_factor
-            natural_label_x = target_y / memory.peak_bw
-
-            if natural_label_x >= xmin * 1.1
-                label_x = natural_label_x
-                label_y = target_y * 1.06
-            else
-                label_x = xmin * 1.2
-                label_y = label_x * memory.peak_bw * 1.06
-            end
-
-            annotate!(
-                plt,
-                label_x,
-                label_y,
-                text(
-                    @sprintf("%s: %.0f GB/s", memory.name, memory.peak_bw),
-                    10,
-                    memory.color,
-                    :bottom,
-                    :left,
-                    rotation = rotation,
-                ),
-            )
-        end
-    else
-        # Simple mode: calculate rotation based on linear slope
-        for memory in config.memory_levels
-            ridge_x = top_roof / memory.peak_bw
-            label_x = xmin + (ridge_x - xmin) * 0.4
-            label_y = memory.peak_bw * label_x
-            y_range = ymax - ymin
-            x_range = xmax - xmin
-            aspect_factor = (x_range / y_range) * 0.7
-            visual_slope = memory.peak_bw * aspect_factor
-            rotation = rad2deg(atan(visual_slope))
-
-            # Use smaller offset (6%) to keep labels closer to lines
-            annotate!(
-                plt,
-                label_x,
-                label_y * 1.06,
-                text(
-                    @sprintf("%s: %.1f GB/s", memory.name, memory.peak_bw),
-                    10,
-                    memory.color,
-                    :bottom,
-                    :left,
-                    rotation = rotation,
-                ),
-            )
-        end
+    for (idx, memory) in enumerate(config.memory_levels)
+        label_x, label_y = memory_label_position(axes, memory, idx, top_roof, xmin, ymin)
+        annotate!(
+            plt,
+            (BandwidthLabelPosition(label_x, label_y, memory.peak_bw),),
+            text(memory_label(axes, memory), 10, memory.color, :bottom, :left),
+        )
     end
 
     # Set axis limits
@@ -266,24 +248,23 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
     return ylims!(plt, ymin, ymax)
 end
 
-"""
-    create_roofline_plot(config::RooflineConfig; show_ridges::Bool=true) -> Plots.Plot
+axes_style(::LinearAxes) = ("Roofline Analysis", :identity)
+axes_style(::LogLogAxes) = ("Hierarchical Roofline", :log10)
 
-Create a complete Roofline plot from configuration (linear or log-log based on config.simple_mode).
-"""
-function create_roofline_plot(config::RooflineConfig; show_ridges::Bool = true)
-    title_type = config.simple_mode ? "Roofline Analysis" : "Hierarchical Roofline"
+function Plots.plot(config::RooflineConfig)
+    if !(Plots.backend() isa Plots.GRBackend)
+        throw(ArgumentError("Roofline plots require GR. Call Plots.gr() before plotting."))
+    end
+    axes = plot_axes(config)
+    title_type, scale = axes_style(axes)
     title_text = "$title_type: $(config.app_name)\n$(config.num_cores) cores, $(config.topology), $(config.cpu_name)"
-
-    xscale = config.simple_mode ? :identity : :log10
-    yscale = config.simple_mode ? :identity : :log10
 
     plt = plot(
         xlabel = "Arithmetic Intensity (FLOP/Byte)",
         ylabel = "Performance (GFLOP/s)",
         title = title_text,
-        xscale = xscale,
-        yscale = yscale,
+        xscale = scale,
+        yscale = scale,
         legend = :bottomright,
         size = (1000, 700),
         dpi = 300,
@@ -297,21 +278,7 @@ function create_roofline_plot(config::RooflineConfig; show_ridges::Bool = true)
         margin = 5Plots.mm,
     )
 
-    plot_roofline!(plt, config, show_ridges = show_ridges)
+    draw_roofline!(plt, config, axes)
 
     return plt
-end
-
-"""
-    create_roofline_plot(params::RooflineParams, output_opts::OutputOptions=OutputOptions(); show_ridges::Bool=true) -> Plots.Plot
-
-Create a Roofline plot directly from user parameters (convenience wrapper).
-"""
-function create_roofline_plot(
-        params::RooflineParams,
-        output_opts::OutputOptions = OutputOptions();
-        show_ridges::Bool = true,
-    )
-    config = params_to_config(params, output_opts)
-    return create_roofline_plot(config, show_ridges = show_ridges)
 end

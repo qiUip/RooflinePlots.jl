@@ -19,6 +19,7 @@ using Plots
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -29,7 +30,7 @@ using Plots
 
     # We can't directly test internal calculations without modifying plotting.jl,
     # but we can verify the plot is created successfully with these values
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -49,6 +50,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -56,7 +58,7 @@ end
     # Lowest measurement is 50.0
     # ymin should be min(1000.0, 50.0) * 0.5 = 50.0 * 0.5 = 25.0
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -76,6 +78,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -83,7 +86,7 @@ end
     # No measurements
     # ymin should be 200.0 * 0.5 = 100.0
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -105,6 +108,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,  # simple_mode
+        true,
         "ascii",
     )
 
@@ -112,7 +116,7 @@ end
     # Max AI: 500/50 = 10.0
     # xmax = max(10.0 * 2.0, 10.0 * 1.5) = max(20.0, 15.0) = 20.0
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -136,6 +140,7 @@ end
         "Intel Xeon",
         "TestApp",
         false,  # hierarchical mode
+        true,
         "ascii",
     )
 
@@ -143,7 +148,7 @@ end
     # Max AI: 300/50 = 6.0
     # xmax = max(10.0 * 5.0, 6.0 * 10.0) = max(50.0, 60.0) = 60.0
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -169,11 +174,12 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
     # Should create plot without duplicating points
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -193,6 +199,7 @@ end
         "AMD EPYC 7713",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -200,7 +207,7 @@ end
     # Measurement AI: 1245.2 / 180.5 ≈ 6.9 FLOP/Byte
     # Since 6.9 < 10.5, should be memory-bound
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 
     bottleneck = determine_bottleneck(config)
@@ -229,10 +236,11 @@ end
         "Genoa",
         "TestApp",
         false,
+        true,
         "ascii",
     )
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -252,6 +260,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,  # simple_mode
+        true,
         "ascii",
     )
 
@@ -259,7 +268,7 @@ end
     # Compute labels: 3% x-offset, 2% y-offset
     # Memory labels: 6% x-offset
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -281,42 +290,132 @@ end
         "Intel Xeon",
         "TestApp",
         false,  # hierarchical mode
+        true,
         "ascii",
     )
 
     # Hierarchical mode uses log-scale offsets
     # Compute: 3% log-offset, 1.03 multiplicative y-offset
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
-@testset "Plot Generation: show_ridges Parameter" begin
-    # Test both with and without ridge points
-    compute_roofs = [ComputeRoof("DP", 200.0, :red)]
-    memory_levels = [MemoryLevel("DRAM", 100.0, :blue)]
-    measurements = [Measurement("DP", "DRAM", 150.0, 80.0)]
+@testset "Plot axes and ridge geometry" begin
+    roofs = [ComputeRoof("DP", 1000.0, :red)]
+    memories = [MemoryLevel("L3", 500.0, :green), MemoryLevel("DRAM", 100.0, :blue)]
+    measurements = [Measurement("DP", "DRAM", 300.0, 50.0)]
+    for (simple, expected_x, scale) in (
+            (true, (0.5, 20.0), :identity),
+            (false, (0.3, 60.0), :log10),
+        )
+        config = RooflineConfig(
+            roofs, memories, measurements, [], 8, "NUMA", "CPU", "App", simple, true, "ascii"
+        )
+        with_ridges = plot(config)
+        hidden = RooflineConfig(
+            roofs, memories, measurements, [], 8, "NUMA", "CPU", "App", simple, false, "ascii"
+        )
+        without_ridges = plot(hidden)
+        @test all(isapprox.(with_ridges[1][:xaxis][:lims], expected_x))
+        @test all(isapprox.(with_ridges[1][:yaxis][:lims], (150.0, 1200.0)))
+        @test with_ridges[1][:xaxis][:scale] == scale
+        @test with_ridges[1][:yaxis][:scale] == scale
+        @test without_ridges[1][:xaxis][:lims] == with_ridges[1][:xaxis][:lims]
+        @test length(with_ridges.series_list) == length(without_ridges.series_list) + 2
+        @test with_ridges.series_list[1][:x] == [expected_x[1], 2.0]
+        @test with_ridges.series_list[2][:x] == [expected_x[1], 10.0]
+        @test with_ridges.series_list[3][:x] == [2.0, expected_x[2]]
+        @test with_ridges.series_list[4][:x] == [2.0, 2.0]
+        @test with_ridges.series_list[5][:x] == [10.0, 10.0]
+        @test with_ridges.series_list[4][:y] == [150.0, 1000.0]
+        @test without_ridges.series_list[4][:x] == [6.0]
+    end
 
+    # With no measurements, linear axes retain the minimum five-unit span.
     config = RooflineConfig(
-        compute_roofs,
-        memory_levels,
-        measurements,
-        [],
-        8,
-        "NUMA",
-        "Intel Xeon",
-        "TestApp",
-        true,
-        "ascii",
+        [ComputeRoof("DP", 200.0, :red)], [MemoryLevel("DRAM", 100.0, :blue)],
+        Measurement[], [], 8, "NUMA", "CPU", "App", true, true, "ascii",
     )
+    plt = plot(config)
+    @test plt[1][:xaxis][:lims] == (0.5, 5.5)
+    @test plt[1][:yaxis][:lims] == (100.0, 240.0)
+end
 
-    # With ridge points
-    plt_with_ridges = create_roofline_plot(config, show_ridges = true)
-    @test plt_with_ridges isa Plots.Plot
+@testset "Roofline plotting requires GR" begin
+    config = RooflineConfig(
+        [ComputeRoof("DP", 1000.0, :black)], [MemoryLevel("DRAM", 100.0, :blue)],
+        Measurement[], [], 8, "NUMA", "CPU", "App", true, false, "ascii",
+    )
+    # Exercise backend rejection without loading Plotly's optional renderer.
+    active = Plots.CURRENT_BACKEND
+    previous = (active.sym, active.pkg)
+    destination = try
+        active.sym = :plotly
+        active.pkg = Plots.PlotlyBackend()
+        @test_throws ArgumentError plot(config)
+        Plots.Plot()
+    finally
+        active.sym, active.pkg = previous
+    end
+    @test_throws ArgumentError plot_roofline!(destination, config)
+    @test isempty(destination.series_list)
+end
 
-    # Without ridge points
-    plt_no_ridges = create_roofline_plot(config, show_ridges = false)
-    @test plt_no_ridges isa Plots.Plot
+@testset "Rendered bandwidth labels follow their lines" begin
+    svg_point(s) = Tuple(parse.(Float64, split(s, ',')))
+    angle(a, b) = atand(b[2] - a[2], b[1] - a[1])
+
+    mktempdir() do dir
+        for simple in (true, false)
+            config = RooflineConfig(
+                [ComputeRoof("DP", 1000.0, :black)], [MemoryLevel("-", 100.0, :magenta)],
+                Measurement[], [], 8, "NUMA", "CPU", "App", simple, false, "ascii",
+            )
+            plt = plot(config)
+            for size in ((1000, 450), (550, 850))
+                plot!(plt; size)
+                path = joinpath(dir, "bandwidth.svg")
+                savefig(plt, path)
+                svg = read(path, String)
+
+                # Magenta identifies the bandwidth line and its label. The
+                # label starts with a hyphen, whose longest glyph edge is
+                # parallel to the text baseline in the rendered vector paths.
+                line = only(eachmatch(r"<polyline\b[^>]*stroke:#ff00ff;[^>]*points=\"([^\"]+)\"", svg))
+                a, b = svg_point.(split(only(line.captures)))
+                glyph = match(r"<path\b[^>]*\bd=\"([^\"]+)\"[^>]*fill=\"#ff00ff\"", svg)
+                @test glyph !== nothing
+                contour = first(split(only(glyph.captures), 'Z'))
+                vertices = [
+                    Tuple(parse.(Float64, m.captures))
+                        for m in eachmatch(r"[ML]([-+\d.eE]+) ([-+\d.eE]+)", contour)
+                ]
+                edges = zip(vertices, circshift(vertices, -1))
+                edge_length(edge) = sum(abs2, edge[2] .- edge[1])
+                p, q = reduce((a, b) -> edge_length(a) >= edge_length(b) ? a : b, edges)
+                difference = mod(angle(a, b) - angle(p, q) + 90, 180) - 90
+                @test abs(difference) < 0.5
+            end
+        end
+    end
+end
+
+@testset "Plot Generation: configuration controls ridge visibility" begin
+    params = RooflineParams(
+        Dict("DRAM" => (peak = 100.0, measured = 80.0)),
+        Dict("DP" => (peak = 200.0, measured = 150.0)),
+        nothing, [], 8, "NUMA", "CPU", "App",
+    )
+    visible = params_to_config(params)
+    hidden = params_to_config(params, OutputOptions(show_ridges = false))
+    without_ridges = plot(hidden)
+    @test length(plot(visible).series_list) == length(without_ridges.series_list) + 1
+
+    overlay = plot()
+    plot_roofline!(overlay, hidden)
+    @test length(overlay.series_list) == length(without_ridges.series_list)
+    @test all(series -> series[:linestyle] != :dash, overlay.series_list)
 end
 
 @testset "Plot Generation: Combined Compute Groups" begin
@@ -336,13 +435,14 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
     # Measurements in combined groups should use specific compute type colors
     # for marker stroke (to distinguish which roof they correspond to)
 
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -374,11 +474,12 @@ end
         "GPU",
         "ML Workload",
         true,
+        true,
         "ascii",
     )
 
     # Should handle many compute types without issues
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -408,11 +509,12 @@ end
         "Genoa",
         "TestApp",
         false,
+        true,
         "ascii",
     )
 
     # Should handle full memory hierarchy
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 end
 
@@ -432,11 +534,12 @@ end
         "H100",
         "AI Training",
         true,
+        true,
         "ascii",
     )
 
     # Should handle extreme values with dynamic axis limits
-    plt = create_roofline_plot(config)
+    plt = plot(config)
     @test plt isa Plots.Plot
 
     # Test with very small values
@@ -454,9 +557,10 @@ end
         "MCU",
         "Sensor",
         true,
+        true,
         "ascii",
     )
 
-    plt_small = create_roofline_plot(config_small)
+    plt_small = plot(config_small)
     @test plt_small isa Plots.Plot
 end
