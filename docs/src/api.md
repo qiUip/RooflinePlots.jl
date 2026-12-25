@@ -51,6 +51,8 @@ determine_bottleneck
 
 `Plots.plot(config::RooflineConfig)` plots a prepared roofline configuration using
 the GR backend. If another backend is active, call `Plots.gr()` before plotting.
+This method does not accept keyword arguments; set roofline options when preparing
+the configuration.
 `plot_roofline!` adds to an existing GR plot without changing its scale (linear or log-log).
 
 ```@docs

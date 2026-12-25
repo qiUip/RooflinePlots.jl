@@ -251,7 +251,8 @@ end
 axes_style(::LinearAxes) = ("Roofline Analysis", :identity)
 axes_style(::LogLogAxes) = ("Hierarchical Roofline", :log10)
 
-function Plots.plot(config::RooflineConfig)
+function Plots.plot(config::RooflineConfig; kwargs...)
+    isempty(kwargs) || throw(ArgumentError("plot(config) does not accept keyword arguments."))
     if !(Plots.backend() isa Plots.GRBackend)
         throw(ArgumentError("Roofline plots require GR. Call Plots.gr() before plotting."))
     end

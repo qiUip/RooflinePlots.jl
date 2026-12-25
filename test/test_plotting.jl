@@ -342,6 +342,16 @@ end
     @test plt[1][:yaxis][:lims] == (100.0, 240.0)
 end
 
+@testset "Roofline plotting rejects keyword arguments" begin
+    config = RooflineConfig(
+        [ComputeRoof("DP", 1000.0, :black)], [MemoryLevel("DRAM", 100.0, :blue)],
+        Measurement[], [], 8, "NUMA", "CPU", "App", true, true, "ascii",
+    )
+    expected = ArgumentError("plot(config) does not accept keyword arguments.")
+    @test_throws expected plot(config; size = (600, 400))
+    @test_throws expected plot(config; show_ridges = false)
+end
+
 @testset "Roofline plotting requires GR" begin
     config = RooflineConfig(
         [ComputeRoof("DP", 1000.0, :black)], [MemoryLevel("DRAM", 100.0, :blue)],
