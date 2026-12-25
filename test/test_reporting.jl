@@ -22,6 +22,7 @@
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -66,6 +67,7 @@ end
         "Intel Xeon",
         "TestApp",
         false,
+        true,
         "ascii",
     )
 
@@ -108,6 +110,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -139,6 +142,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -169,6 +173,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -185,4 +190,17 @@ end
     @test occursin("Value", output)
     @test occursin("|", output)  # Table borders
     @test occursin("-", output)  # Table lines
+end
+
+@testset "print_performance_table: IO destination" begin
+    roofs = [ComputeRoof("DP", 200.0, :orange)]
+    memories = [MemoryLevel("DRAM", 100.0, :blue)]
+    measurements = [Measurement("DP", "DRAM", 150.0, 80.0)]
+    config = RooflineConfig(roofs, memories, measurements, [], 8, "NUMA", "CPU", "App", true, true, "ascii")
+    output = sprint(print_performance_table, config)
+    @test occursin("150.0 GFLOP/s", output)
+    @test occursin("Memory-bound (DP/DRAM)", output)
+
+    empty_config = RooflineConfig(roofs, memories, Measurement[], [], 8, "NUMA", "CPU", "App", true, true, "csv")
+    @test sprint(print_performance_table, empty_config) == "No measurements to display.\n"
 end

@@ -70,7 +70,7 @@ function parse_commandline()
     table_format = "ascii"
     mem_colors = nothing
     compute_colors = nothing
-    plot_format = "svg"
+    plot_format = "png"
 
     # Parse arguments manually
     i = 1
@@ -253,7 +253,7 @@ function parse_commandline()
             value_str =
                 startswith(arg, "--table-format=") ? split(arg, "=", limit = 2)[2] :
                 ARGS[i + 1]
-            if value_str in ["ascii", "org", "markdown", "csv"]
+            if is_table_format(value_str)
                 table_format = value_str
             else
                 error(
@@ -448,23 +448,6 @@ function print_help()
 end
 
 """
-    get_table_file_extension(table_format::AbstractString) -> String
-
-Get file extension for the given table format.
-"""
-function get_table_file_extension(table_format::AbstractString)
-    if table_format == "ascii"
-        return ".dat"
-    elseif table_format == "org"
-        return ".org"
-    elseif table_format == "csv"
-        return ".csv"
-    else  # markdown
-        return ".md"
-    end
-end
-
-"""
     run_cli()
 
 Main CLI orchestration function. Parses command-line arguments,
@@ -489,6 +472,7 @@ function run_cli()
     # Create OutputOptions from parsed arguments
     output_opts = OutputOptions(
         force_simple = args["force_simple"],
+        show_ridges = !args["hide_ridges"],
         table_format = args["table_format"],
         mem_colors = args["mem_colors"],
         compute_colors = args["compute_colors"],
@@ -498,37 +482,23 @@ function run_cli()
     # Convert params to config for table and plot generation
     config = params_to_config(params, output_opts)
 
-    # Print performance table unless --quiet flag is set
-    # Also capture output if save_table is requested
-    table_output = ""
-    if !args["quiet"] || args["save_table"]
-        if args["save_table"]
-            # Capture table output to string
-            table_output = mktemp() do path, io
-                redirect_stdout(io) do
-                    print_performance_table(config)
-                end
-                close(io)
-                read(path, String)
-            end
-            # Print to console if not quiet
-            if !args["quiet"]
-                print(table_output)
-                println()  # Add blank line after table
-            end
+    save_table = args["save_table"]
+    table_output = nothing
+    if !args["quiet"]
+        if save_table
+            table_output = sprint(print_performance_table, config)
+            print(table_output)
         else
-            # Just print directly if not saving
             print_performance_table(config)
-            println()  # Add blank line after table
         end
+        println()
     end
 
     # Create and save plot
-    show_ridges = !args["hide_ridges"]
-    plt = create_roofline_plot(config, show_ridges = show_ridges)
+    plt = plot(config)
 
     output_file = if isnothing(args["output"])
-        generate_output_filename(params, !config.simple_mode, output_opts.plot_format)
+        generate_output_filename(config, output_opts.plot_format)
     else
         args["output"]
     end
@@ -536,14 +506,16 @@ function run_cli()
     savefig(plt, output_file)
 
     # Save table to file if requested
-    return if args["save_table"]
-        # Generate table filename based on plot filename
-        base_name = splitext(output_file)[1]  # Remove .png extension
-        table_ext = get_table_file_extension(args["table_format"])
-        table_file = base_name * table_ext
+    return if save_table
+        base_name = splitext(output_file)[1]
+        table_file = base_name * get_table_file_extension(config.table_format)
 
         open(table_file, "w") do io
-            write(io, table_output)
+            if isnothing(table_output)
+                print_performance_table(io, config)
+            else
+                write(io, table_output)
+            end
         end
 
         if args["show"]

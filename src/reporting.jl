@@ -4,21 +4,71 @@ Performance reporting module for formatted ASCII tables.
 
 using Printf
 
+abstract type TableFormat end
+
+struct TextTableFormat <: TableFormat
+    extension::String
+    outer_separator::Char
+    inner_separator::Char
+    border::Bool
+end
+
+struct CSVTableFormat <: TableFormat end
+
+function resolve_table_format(format::AbstractString)
+    if format == "ascii"
+        return TextTableFormat(".dat", '+', '+', true)
+    elseif format == "org"
+        return TextTableFormat(".org", '|', '+', true)
+    elseif format == "markdown"
+        return TextTableFormat(".md", '|', '|', false)
+    elseif format == "csv"
+        return CSVTableFormat()
+    end
+    return nothing
+end
+
+is_table_format(format::AbstractString)::Bool = !isnothing(resolve_table_format(format))
+
+function table_format(format::AbstractString)
+    resolved = resolve_table_format(format)
+    isnothing(resolved) && throw(ArgumentError("Unknown table format: $format"))
+    return resolved
+end
+
+table_extension(format::TextTableFormat) = format.extension
+table_extension(::CSVTableFormat) = ".csv"
+
+"""
+    get_table_file_extension(format::AbstractString) -> String
+
+Return the filename extension for a supported table format.
+"""
+get_table_file_extension(format::AbstractString) = table_extension(table_format(format))
+
 """
     print_performance_table(config::RooflineConfig)
+    print_performance_table(io::IO, config::RooflineConfig)
 
-Print a formatted table of performance metrics and bottleneck analysis.
+Print a formatted table of performance metrics and bottleneck analysis to `io`, or to
+standard output when no stream is provided.
 
 Shows measured vs peak performance for compute types and memory levels, arithmetic intensity,
 and bottleneck. Supports multiple table formats (ascii, org, markdown, csv). Handles combined measurements.
 """
-function print_performance_table(config::RooflineConfig)
+print_performance_table(config::RooflineConfig) = print_performance_table(stdout, config)
+
+function print_performance_table(io::IO, config::RooflineConfig)
+    format = table_format(config.table_format)
     if isempty(config.measurements)
-        println("No measurements to display.")
+        println(io, "No measurements to display.")
         return
     end
 
-    # Collect all rows first to determine optimal column width
+    return render_performance_table(io, format, performance_table_rows(config))
+end
+
+function performance_table_rows(config::RooflineConfig)
     rows = Vector{Tuple{String, String}}()
 
     # Group measurements by compute type and memory level
@@ -169,54 +219,48 @@ function print_performance_table(config::RooflineConfig)
     bottleneck = determine_bottleneck(config)
     push!(rows, ("Bottleneck", bottleneck))
 
-    # Calculate optimal widths
-    metric_width = maximum(length(row[1]) for row in rows)
-    metric_width = max(metric_width, length("Metric")) + 2  # Add padding
+    return rows
+end
 
-    value_width = maximum(length(row[2]) for row in rows)
-    value_width = max(value_width, length("Value")) + 2  # Add padding
-
-    # Handle CSV format separately (no table borders)
-    if config.table_format == "csv"
-        println("Metric,Value")
-        for (metric, value) in rows
-            # Quote values that contain special characters (comma, quotes, parentheses, newlines)
-            needs_quoting_metric = occursin(r"[,\"\(\)\n]", metric)
-            needs_quoting_value = occursin(r"[,\"\(\)\n]", value)
-
-            metric_escaped = needs_quoting_metric ? "\"$metric\"" : metric
-            value_escaped = needs_quoting_value ? "\"$value\"" : value
-
-            println("$metric_escaped,$value_escaped")
-        end
-        return
+function write_csv_field(io::IO, field::AbstractString)
+    if occursin('"', field)
+        print(io, '"', replace(field, '"' => "\"\""), '"')
+    elseif occursin(r"[,()\n]", field)
+        print(io, '"', field, '"')
+    else
+        print(io, field)
     end
+    return
+end
 
-    # Generate separator line based on table format
-    line = if config.table_format == "ascii"
-        "+" * "-"^metric_width * "+" * "-"^value_width * "+"
-    elseif config.table_format == "org"
-        "|" * "-"^metric_width * "+" * "-"^value_width * "|"
-    else  # markdown
-        "|" * "-"^metric_width * "|" * "-"^value_width * "|"
-    end
-
-    # Print top line (except for markdown)
-    if config.table_format != "markdown"
-        println(line)
-    end
-
-    # Print header
-    @printf("| %-*s | %*s |\n", metric_width - 2, "Metric", value_width - 2, "Value")
-    println(line)
-
-    # Print data rows
+function render_performance_table(io::IO, ::CSVTableFormat, rows)
+    println(io, "Metric,Value")
     for (metric, value) in rows
-        @printf("| %-*s | %*s |\n", metric_width - 2, metric, value_width - 2, value)
+        write_csv_field(io, metric)
+        print(io, ',')
+        write_csv_field(io, value)
+        println(io)
     end
+    return
+end
 
-    # Print bottom line (except for markdown)
-    return if config.table_format != "markdown"
-        println(line)
+function render_performance_table(io::IO, format::TextTableFormat, rows)
+    metric_width = max(maximum(length(row[1]) for row in rows), length("Metric")) + 2
+    value_width = max(maximum(length(row[2]) for row in rows), length("Value")) + 2
+    line = string(
+        format.outer_separator, "-"^metric_width, format.inner_separator,
+        "-"^value_width, format.outer_separator
+    )
+
+    if format.border
+        println(io, line)
+    end
+    @printf(io, "| %-*s | %*s |\n", metric_width - 2, "Metric", value_width - 2, "Value")
+    println(io, line)
+    for (metric, value) in rows
+        @printf(io, "| %-*s | %*s |\n", metric_width - 2, metric, value_width - 2, value)
+    end
+    return if format.border
+        println(io, line)
     end
 end
