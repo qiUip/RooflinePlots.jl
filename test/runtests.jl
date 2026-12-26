@@ -23,6 +23,10 @@ using RooflinePlots
             include("test_cli.jl")
         end
 
+        @testset "JSON Input" begin
+            include("test_json_input.jl")
+        end
+
         @testset "Plotting Functions" begin
             include("test_plotting.jl")
         end

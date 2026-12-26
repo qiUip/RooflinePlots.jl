@@ -28,6 +28,7 @@ include("config.jl")
 include("analysis.jl")
 include("plotting.jl")
 include("reporting.jl")
+include("json_input.jl")
 include("cli.jl")
 
 # Export types

@@ -121,6 +121,33 @@ When hardware counters measure multiple compute types together:
     --force-simple
 ```
 
+### JSON Input File
+
+Options can be stored in a JSON file and reused with `--input`:
+
+```json
+{
+    "peak-bw-DRAM": 204.8,
+    "measured-bw-DRAM": 180.5,
+    "peak-flops-DP": 2150.4,
+    "measured-flops-DP": 1245.2,
+    "num-cores": 64,
+    "cpu-name": "AMD EPYC 7713",
+    "mem-colors": ["blue", "#3498DB"],
+    "hide-ridges": true
+}
+```
+
+```bash
+./roofline.jl --input=epyc.json
+./roofline.jl --input=epyc.json --measured-flops-DP=1500 -o run2.png
+```
+
+Every command line option can be used: the key is the option name without the leading
+`--`. Use `true` for options that take no value, and a list for color palettes. Options
+given on the command line take precedence over the file. Output paths are relative to the
+directory the command is run from, not to the JSON file.
+
 ## Command Line Options
 
 RooflinePlots.jl offers a flexible approach for defining arbitrary memory and

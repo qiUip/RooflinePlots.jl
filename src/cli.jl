@@ -50,6 +50,9 @@ Returns a dictionary with:
 - Standard metadata fields
 """
 function parse_commandline()
+    # Local copy, with any JSON input file replaced by its options
+    ARGS = expand_json_input(Base.ARGS)
+
     # Show help if no arguments provided
     if isempty(ARGS)
         print_help()
@@ -401,6 +404,7 @@ function print_help()
                     --measured-flops-DP-SP=720 (applies to DP and SP only)
 
         Optional:
+          --input=<file>            Read options from a JSON file (command line takes precedence)
           --num-cores=<N>           Number of cores (default: omitted from filename)
           --topology=<str>          Topology description (default: "Topology")
           --cpu-name=<str>          CPU model name (default: "CPU")
