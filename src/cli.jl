@@ -352,8 +352,8 @@ end
 """
     validate_measurements(args::Dict)
 
-Check that every measurement returned by `parse_commandline` has a matching peak.
-Throws an error listing all the measurements without one.
+Check that every measurement returned by `parse_commandline` has a matching peak, and that
+no compute type is measured more than once. Throws an error listing all the problems found.
 """
 function validate_measurements(args::Dict)
     problems = String[]
@@ -370,7 +370,21 @@ function validate_measurements(args::Dict)
             push!(problems, "--measured-flops-$(join(types, "-")) requires --peak-flops-$type")
         end
     end
-    isempty(problems) || error("Measurements without a peak:\n  " * join(sort!(problems), "\n  "))
+
+    typed = [name for (name, spec) in args["compute_specs"] if !isnothing(spec.measured)]
+    for (types, _) in args["combined_flops_groups"]
+        append!(typed, types)
+    end
+    for type in unique(typed)
+        if count(==(type), typed) > 1
+            push!(problems, "$type is in more than one --measured-flops-<TYPE> option")
+        end
+    end
+    if !isnothing(args["combined_flops"]) && !isempty(typed)
+        push!(problems, "--measured-flops cannot be used with --measured-flops-<TYPE>")
+    end
+
+    isempty(problems) || error("Invalid measurements:\n  " * join(sort!(problems), "\n  "))
     return
 end
 
@@ -396,7 +410,7 @@ function print_help()
         Compute Performance (any type name):
           --peak-flops-<TYPE>=<value>       Peak FLOPS for <TYPE> (GFLOP/s)
           --measured-flops-<TYPE>=<value>   Measured FLOPS for <TYPE> (GFLOP/s)
-          --measured-flops=<value>          Combined measurement (applies to all types)
+          --measured-flops=<value>          Covers all types; cannot be mixed with the typed forms
           --measured-flops-<T1>-<T2>=<val>  Combined measurement for specific types
 
           Examples: --peak-flops-DP=1404.9, --peak-flops-TENSOR=5000

@@ -1041,3 +1041,22 @@ end
         end
     end
 end
+
+@testset "validate_measurements: Each compute type is measured once" begin
+    validate(args...) = RooflinePlots.validate_measurements(
+        parse_args("--peak-flops-DP=200", "--peak-flops-SP=400", "--peak-flops-INT8=800", args...)
+    )
+    repeated = "is in more than one --measured-flops-<TYPE> option"
+    mixed = "--measured-flops cannot be used with --measured-flops-<TYPE>"
+    for (args, problem) in (
+            (("--measured-flops-DP=1", "--measured-flops-DP-SP=2"), "DP $repeated"),
+            (("--measured-flops-DP-SP=1", "--measured-flops-SP-INT8=2"), "SP $repeated"),
+            (("--measured-flops=1", "--measured-flops-DP=2"), mixed),
+            (("--measured-flops=1", "--measured-flops-DP-SP=2"), mixed),
+        )
+        err = @test_throws ErrorException validate(args...)
+        @test occursin(problem, err.value.msg)
+    end
+    @test isnothing(validate("--measured-flops=1"))
+    @test isnothing(validate("--measured-flops-DP-SP=1", "--measured-flops-INT8=2"))
+end

@@ -145,7 +145,8 @@ Options can be stored in a JSON file and reused with `--input`:
 
 Every command line option can be used: the key is the option name without the leading
 `--`. Use `true` for options that take no value, and a list for color palettes. Options
-given on the command line take precedence over the file. Output paths are relative to the
+given on the command line take precedence over the file. Each measurement in the file needs
+its peak in the same file, but measurements can be added on the command line. Output paths are relative to the
 directory the command is run from, not to the JSON file.
 
 ## Command Line Options
@@ -173,7 +174,8 @@ Examples: `--peak-flops-DP=2150.4`, `--peak-flops-TENSOR=156000.0`
 
 **Combined measurements**:
 
-- `--measured-flops=<value>` - All compute types combined
+- `--measured-flops=<value>` - Shorthand covering every compute type: the only one, or all
+  of them combined. It cannot be used together with the typed forms
 - `--measured-flops-<TYPE1>-<TYPE2>=<value>` - Specific types combined
 
 Examples: `--measured-flops=720.0`, `--measured-flops-DP-SP=720.0`

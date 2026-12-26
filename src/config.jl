@@ -120,6 +120,92 @@ end
 
 
 """
+    validate_params(params::RooflineParams)
+
+Check that the parameters describe a valid setup, whatever their source. Throws an error
+listing all the problems found:
+
+- no memory or compute peak, or a core count below 1
+- type names that are empty or contain a hyphen
+- peaks or measurements that are not positive, finite numbers
+- measurements without a peak, including each type in a combined group
+- compute types with more than one measurement, or a measurement without a type used
+  together with typed ones
+"""
+function validate_params(params::RooflineParams)
+    problems = String[]
+    has_peak(specs, name) = haskey(specs, name) && !isnothing(specs[name].peak)
+    is_valid(value) = isfinite(value) && value > 0
+
+    params.num_cores >= 1 || push!(problems, "number of cores must be at least 1")
+
+    for (specs, kind) in ((params.memory_specs, "memory"), (params.compute_specs, "compute"))
+        any(name -> has_peak(specs, name), keys(specs)) || push!(problems, "no $kind peak")
+        for (name, spec) in specs
+            if isempty(name) || contains(name, "-")
+                push!(problems, "invalid $kind type name \"$name\" (empty or contains '-')")
+            end
+            for (label, value) in pairs(spec)
+                if !isnothing(value) && !is_valid(value)
+                    push!(problems, "$kind $label for $name must be positive, got $value")
+                end
+            end
+            if !isnothing(spec.measured) && !has_peak(specs, name)
+                push!(problems, "$kind measurement $name without a peak")
+            end
+        end
+    end
+
+    grouped = String[]
+    for (types, value) in params.combined_flops_groups
+        group = join(types, "+")
+        isempty(types) && push!(problems, "combined measurement without any types")
+        is_valid(value) || push!(problems, "combined measurement $group must be positive, got $value")
+        for name in types
+            if !has_peak(params.compute_specs, name)
+                push!(problems, "combined measurement $group without a peak for $name")
+            elseif !isnothing(params.compute_specs[name].measured)
+                push!(problems, "$name has its own measurement and is in combined measurement $group")
+            end
+            name in grouped && push!(problems, "$name is in more than one combined measurement")
+            push!(grouped, name)
+        end
+    end
+
+    if !isnothing(params.combined_flops)
+        is_valid(params.combined_flops) ||
+            push!(problems, "combined measurement must be positive, got $(params.combined_flops)")
+        if !isempty(grouped) || any(spec -> !isnothing(spec.measured), values(params.compute_specs))
+            push!(problems, "a measurement without a type cannot be used with typed measurements")
+        end
+    end
+
+    isempty(problems) || error("Invalid roofline setup:\n  " * join(sort!(problems), "\n  "))
+    return
+end
+
+# Turn combined measurements of a single type into ordinary measurements of that type. Any that
+# cannot be converted (no peak, or already measured) are kept for validate_params to report.
+function convert_single_type_groups(params::RooflineParams)
+    compute_specs = copy(params.compute_specs)
+    groups = empty(params.combined_flops_groups)
+    for (types, value) in params.combined_flops_groups
+        spec = length(types) == 1 ? get(compute_specs, only(types), nothing) : nothing
+        if isnothing(spec) || isnothing(spec.peak) || !isnothing(spec.measured)
+            push!(groups, (types, value))
+        else
+            name = only(types)
+            @warn "Combined measurement has only one type. Using it as the measurement for $name."
+            compute_specs[name] = (peak = spec.peak, measured = value)
+        end
+    end
+    return RooflineParams(
+        params.memory_specs, compute_specs, params.combined_flops, groups,
+        params.num_cores, params.topology, params.cpu_name, params.app_name,
+    )
+end
+
+"""
     params_to_config(params::RooflineParams, output_opts::OutputOptions=OutputOptions()) -> RooflineConfig
 
 Convert user parameters to internal configuration for plotting and reporting.
@@ -132,13 +218,8 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
     memory_levels = MemoryLevel[]
     measurements = Measurement[]
 
-    # Validation: Ensure at least one memory level and one compute type is specified
-    if isempty(params.memory_specs)
-        error("At least one memory level must be specified (--peak-bw-<TYPE>)")
-    end
-    if isempty(params.compute_specs)
-        error("At least one compute type must be specified (--peak-flops-<TYPE>)")
-    end
+    params = convert_single_type_groups(params)
+    validate_params(params)
 
     # Build all memory levels from generic specifications
     # A peak without a measurement still draws its bandwidth line
@@ -147,11 +228,6 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
             # Color will be assigned after sorting
             push!(memory_levels, MemoryLevel(type_name, spec.peak, :black))
         end
-    end
-
-    # Ensure at least one valid memory level exists
-    if isempty(memory_levels)
-        error("At least one memory level needs a peak (--peak-bw-<TYPE>)")
     end
 
     # Sort memory levels by bandwidth (descending: fastest first, slowest last)
@@ -218,21 +294,9 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         push!(combined_compute_groups, types)
     end
 
-    # Detect implicit combined groups: types without specific measurements that share combined_flops
-    if !isnothing(params.combined_flops)
-        # Find all types that don't have specific measurements
-        types_without_specific = String[]
-        for roof in compute_roofs
-            if !haskey(params.compute_specs, roof.name) ||
-                    isnothing(params.compute_specs[roof.name].measured)
-                push!(types_without_specific, roof.name)
-            end
-        end
-
-        # If multiple types share the combined measurement, they form a group
-        if length(types_without_specific) > 1
-            push!(combined_compute_groups, types_without_specific)
-        end
+    # A measurement without a type covers every compute type
+    if !isnothing(params.combined_flops) && length(compute_roofs) > 1
+        push!(combined_compute_groups, [roof.name for roof in compute_roofs])
     end
 
     # Determine plotting mode: simple (linear) or hierarchical (log-log)

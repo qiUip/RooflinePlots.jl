@@ -84,7 +84,8 @@ Combined measurements allow a single measured value to apply to multiple compute
 # Fields
 - `memory_specs`: Dict mapping memory type names to (peak, measured) bandwidth in GB/s
 - `compute_specs`: Dict mapping compute type names to (peak, measured) FLOPS in GFLOP/s
-- `combined_flops`: Single measured value applying to all compute types (optional)
+- `combined_flops`: Single measured value covering all compute types (optional). Cannot be used
+  together with other compute measurements
 - `combined_flops_groups`: List of (types, measured) for specific combined groups (optional)
 - `num_cores`, `topology`, `cpu_name`, `app_name`: Metadata for plot title and filenames
 """

@@ -25,9 +25,9 @@
         end
 
         @testset "The command line takes precedence" begin
-            json = """{"num-cores": 64, "measured-flops-DP-SP": 100}"""
-            @test expand(json, "--num-cores=8", input, "--measured-flops-DP-SP=200") ==
-                ["--num-cores=8", "--measured-flops-DP-SP=200"]
+            json = """{"num-cores": 64, "peak-flops-DP": 500, "measured-flops-DP": 100}"""
+            @test expand(json, "--num-cores=8", input, "--measured-flops-DP=200") ==
+                ["--peak-flops-DP=500", "--num-cores=8", "--measured-flops-DP=200"]
             # The short form is a different name, but comes last and so still wins
             @test expand("""{"output": "a.png"}""", input, "-o", "b.png") ==
                 ["--output=a.png", "-o", "b.png"]
@@ -41,6 +41,31 @@
             @test_throws r"Unsupported value for \"peak-bw-DRAM\"" expand("""{"peak-bw-DRAM": {"a": 1}}""", input)
         end
 
+        @testset "The file is validated on its own" begin
+            for (json, problem) in (
+                    ("""{"measured-bw-L3": 1}""", "\"measured-bw-L3\" has no \"peak-bw-L3\""),
+                    (
+                        """{"peak-flops-DP": 2, "measured-flops-DP-SP": 1}""",
+                        "\"measured-flops-DP-SP\" has no \"peak-flops-SP\"",
+                    ),
+                    (
+                        """{"peak-flops-DP": 2, "measured-flops": 1, "measured-flops-DP": 1}""",
+                        "\"measured-flops\" cannot be used with \"measured-flops-<TYPE>\"",
+                    ),
+                    (
+                        """{"peak-flops-DP": 2, "measured-flops-DP": 1, "measured-flops-DP-SP": 1}""",
+                        "DP is in more than one \"measured-flops-<TYPE>\"",
+                    ),
+                    ("""{"peak-bw-L3-A": 1}""", "\"peak-bw-L3-A\": type names cannot contain '-'"),
+                    ("""{"peak-flops-DP-A": 1}""", "\"peak-flops-DP-A\": type names cannot contain '-'"),
+                )
+                # A peak on the command line does not make up for one missing from the file
+                err = @test_throws ErrorException expand(json, input, "--peak-bw-L3=5", "--peak-flops-SP=5")
+                @test occursin("Invalid input file $file", err.value.msg)
+                @test occursin(problem, err.value.msg)
+            end
+        end
+
         @testset "Parsed like command-line options" begin
             original_args = copy(ARGS)
             try
@@ -50,6 +75,7 @@
                     {
                         "peak-bw-DRAM": 200, "measured-bw-DRAM": 100,
                         "peak-flops-DP": 1000, "peak-flops-SP": 2000, "measured-flops-DP-SP": 500,
+                        "peak-flops-INT8": 4000,
                         "num-cores": 64, "hide-ridges": true, "mem-colors": ["red", "blue"]
                     }
                     """,
@@ -62,6 +88,14 @@
                 @test args["hide_ridges"]
                 @test args["mem_colors"] == [:red, :blue]
                 @test ARGS == [input, "--num-cores=8"]
+
+                # Measurements on the command line are checked against peaks from the file
+                append!(empty!(ARGS), [input, "--measured-flops-INT8=800"])
+                @test isnothing(RooflinePlots.validate_measurements(parse_commandline()))
+                append!(empty!(ARGS), [input, "--measured-bw-L3=50"])
+                @test_throws r"--measured-bw-L3 requires --peak-bw-L3" RooflinePlots.validate_measurements(
+                    parse_commandline()
+                )
 
                 write(file, """{"peak-bandwidth-DRAM": 200}""")
                 @test_throws r"Unknown option.*--peak-bandwidth-DRAM=200" parse_commandline()
