@@ -33,7 +33,7 @@ The Roofline Model helps identify whether applications are compute-bound or memo
 ### Julia API
 
 ```julia
-using RooflinePlots
+using RooflinePlots, Plots
 
 memory_specs = Dict("DRAM" => (peak=204.8, measured=180.5))
 compute_specs = Dict("DP" => (peak=2150.4, measured=1245.2))
@@ -44,7 +44,7 @@ params = RooflineParams(
 )
 
 config = params_to_config(params)
-plt = create_roofline_plot(config)
+plt = plot(config)
 savefig(plt, "roofline.png")
 print_performance_table(config)
 ```

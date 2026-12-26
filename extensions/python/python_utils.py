@@ -142,7 +142,7 @@ class RooflinePlotter:
 
         # Generate configuration and plot
         self._config = self.jl.params_to_config(params, output_opts)
-        self._plot = self.jl.create_roofline_plot(self._config)
+        self._plot = self.jl.plot(self._config)
 
         return self
 
@@ -172,11 +172,7 @@ class RooflinePlotter:
         if self._config is None:
             raise RuntimeError("No configuration created. Call create_plot() first.")
 
-        io = self.jl.IOBuffer()
-        self.jl.redirect_stdout(
-            lambda: self.jl.print_performance_table(self._config), io
-        )
-        return str(self.jl.String(self.jl.take_b(io)))
+        return str(self.jl.sprint(self.jl.print_performance_table, self._config))
 
     def get_bottleneck(self) -> str:
         """

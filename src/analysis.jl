@@ -25,8 +25,6 @@ function determine_bottleneck(config::RooflineConfig)
         if isnothing(memory_level)
             continue
         end
-        peak_bw = memory_level.peak_bw
-
         # Calculate arithmetic intensity
         ai = calculate_arithmetic_intensity(measurement)
 
@@ -39,16 +37,16 @@ function determine_bottleneck(config::RooflineConfig)
                 are_in_same_group(config, measurement.compute_name, roof.name)
 
             if applies
-                ridge_point = roof.peak_flops / peak_bw
+                ridge_ai = ridge_point(roof, memory_level)
 
                 # Categorize exactly at ridge point
-                if ai < ridge_point
+                if ai < ridge_ai
                     # Memory-bound for this roof at this memory level
                     if !haskey(memory_bound, measurement.memory_name)
                         memory_bound[measurement.memory_name] = Set{String}()
                     end
                     push!(memory_bound[measurement.memory_name], roof.name)
-                elseif ai > ridge_point
+                elseif ai > ridge_ai
                     # Compute-bound for this roof
                     push!(compute_bound, roof.name)
                 end

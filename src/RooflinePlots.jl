@@ -14,7 +14,7 @@ or memory-bound.
 - `ComputeRoof`, `MemoryLevel`, `Measurement`: Core data structures
 
 ## Main Functions
-- `create_roofline_plot`: Create Roofline plots
+- `Plots.plot`: Create Roofline plots from a prepared configuration
 - `print_performance_table`: Display performance metrics
 - `determine_bottleneck`: Identify performance bottleneck
 - `params_to_config`: Convert parameters to configuration
@@ -40,12 +40,12 @@ export params_to_config, generate_output_filename, parse_color, parse_color_pale
 export determine_bottleneck
 
 # Export plotting functions
-export create_roofline_plot, plot_roofline!
+export plot_roofline!
 
 # Export reporting functions
-export print_performance_table
+export print_performance_table, get_table_file_extension
 
 # Export CLI functions
-export parse_commandline, run_cli, get_table_file_extension
+export parse_commandline, run_cli
 
 end # module RooflinePlots

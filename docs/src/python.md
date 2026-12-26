@@ -90,18 +90,21 @@ python test/test_python_interface.py
 
 ## Raw Julia Interop (Advanced)
 
+Roofline plots require the GR backend. If the embedded Julia session uses another
+backend, call `plotter.jl.gr()` before `create_plot()`.
+
 For advanced users who want to extend the functionality, it is possible
 to sidestep the provided `python_utils.py` and directly call Julia functions.
 
 ```python
 from juliacall import Main as jl
 
-jl.seval("using RooflinePlots")
+jl.seval("using RooflinePlots, Plots")
 memory_specs = jl.seval('Dict("DRAM" => (peak=204.8, measured=180.5))')
 compute_specs = jl.seval('Dict("DP" => (peak=2150.4, measured=1245.2))')
 params = jl.RooflineParams(memory_specs, compute_specs, None, [], 64, "Dual Socket", "AMD EPYC 7713", "My App")
 config = jl.params_to_config(params)
-plt = jl.create_roofline_plot(config)
+plt = jl.plot(config)
 jl.savefig(plt, "roofline.png")
 ```
 

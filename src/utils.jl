@@ -39,6 +39,8 @@ function calculate_arithmetic_intensity(measurement::Measurement)
     return measurement.flops / measurement.bandwidth
 end
 
+ridge_point(roof::ComputeRoof, memory::MemoryLevel) = roof.peak_flops / memory.peak_bw
+
 """
     find_memory_level(config::RooflineConfig, name::String) -> Union{MemoryLevel, Nothing}
 

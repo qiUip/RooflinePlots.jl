@@ -16,6 +16,7 @@
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "ascii",
     )
 
@@ -54,6 +55,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "org",
     )
 
@@ -91,6 +93,7 @@ end
         "NUMA",
         "Intel Xeon",
         "TestApp",
+        true,
         true,
         "markdown",
     )
@@ -131,6 +134,7 @@ end
         "Intel Xeon",
         "TestApp",
         true,
+        true,
         "csv",
     )
 
@@ -156,38 +160,17 @@ end
     end
 end
 
-@testset "Table Format: CSV with Commas in Values" begin
-    # Test that commas in values are properly escaped
-    compute_roofs = [ComputeRoof("DP", 200.0, :red)]
-    memory_levels = [MemoryLevel("DRAM", 100.0, :blue)]
-    measurements = [Measurement("DP", "DRAM", 150.0, 80.0)]
-
+@testset "Table Format: CSV with embedded commas and quotes" begin
+    name = "DRAM, \"fast\""
     config = RooflineConfig(
-        compute_roofs,
-        memory_levels,
-        measurements,
-        [],
-        8,
-        "NUMA",
-        "Intel Xeon",
-        "TestApp",
-        true,
-        "csv",
+        [ComputeRoof("DP", 200.0, :red)], [MemoryLevel(name, 100.0, :blue)],
+        [Measurement("DP", name, 150.0, 80.0)], [],
+        8, "NUMA", "CPU", "App", true, true, "csv",
     )
 
-    output = mktemp() do path, io
-        redirect_stdout(io) do
-            print_performance_table(config)
-        end
-        close(io)
-        read(path, String)
-    end
-
-    # The bottleneck line contains a comma in the value, so it should be quoted
-    # Example: "Memory-bound (DP/DRAM)"
-    if occursin("Memory-bound (DP/DRAM)", output)
-        @test occursin("\"Memory-bound (DP/DRAM)\"", output)
-    end
+    lines = split(sprint(print_performance_table, config), '\n')
+    @test any(line -> startswith(line, "\"Measured DRAM, \"\"fast\"\" Bandwidth\","), lines)
+    @test "Bottleneck,\"Memory-bound (DP/DRAM, \"\"fast\"\")\"" in lines
 end
 
 @testset "Table Format: All Formats Have Same Content" begin
@@ -209,6 +192,7 @@ end
             "NUMA",
             "Intel Xeon",
             "TestApp",
+            true,
             true,
             format,
         )
@@ -240,5 +224,31 @@ end
             end
             @test occursin(value, outputs[format])
         end
+    end
+end
+
+@testset "Table format resolution and IO rendering" begin
+    roofs = [ComputeRoof("DP", 200.0, :red)]
+    memories = [MemoryLevel("DRAM", 100.0, :blue)]
+    measurements = [Measurement("DP", "DRAM", 150.0, 80.0)]
+    for (format, extension) in ("ascii" => ".dat", "org" => ".org", "markdown" => ".md", "csv" => ".csv")
+        config = RooflineConfig(roofs, memories, measurements, [], 8, "NUMA", "CPU", "App", true, true, format)
+        @test get_table_file_extension(SubString(format, 1)) == extension
+        @test RooflinePlots.is_table_format(format)
+        io_output = sprint(print_performance_table, config)
+        stdout_output = mktemp() do path, io
+            redirect_stdout(io) do
+                print_performance_table(config)
+            end
+            close(io)
+            read(path, String)
+        end
+        @test io_output == stdout_output
+    end
+    @test !RooflinePlots.is_table_format("unknown")
+    @test_throws ArgumentError get_table_file_extension("unknown")
+    for measurements in ([Measurement("DP", "DRAM", 150.0, 80.0)], Measurement[])
+        config = RooflineConfig(roofs, memories, measurements, [], 8, "NUMA", "CPU", "App", true, true, "unknown")
+        @test_throws ArgumentError sprint(print_performance_table, config)
     end
 end

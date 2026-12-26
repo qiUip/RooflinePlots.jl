@@ -312,6 +312,40 @@ end
     @test config.compute_roofs[3].color == :brown  # Third color
 end
 
+@testset "Color fallback and palette cycling" begin
+    memory_specs = Dict("M$i" => (peak = Float64(i), measured = Float64(i)) for i in 1:9)
+    compute_specs = Dict("C$i" => (peak = Float64(i), measured = Float64(i)) for i in 1:9)
+    params = RooflineParams(memory_specs, compute_specs, nothing, [], 1, "NUMA", "CPU", "App")
+    config = params_to_config(
+        params,
+        OutputOptions(mem_colors = ["#123456"], compute_colors = [:cyan]),
+    )
+
+    @test [m.name for m in config.memory_levels] == ["M$i" for i in 9:-1:1]
+    @test [r.name for r in config.compute_roofs] == ["C$i" for i in 1:9]
+    @test [m.color for m in config.memory_levels] ==
+        ["#123456"; RooflinePlots.MEMORY_COLORS[2:8]; :blue]
+    @test [r.color for r in config.compute_roofs] ==
+        [:cyan; RooflinePlots.COMPUTE_COLORS[2:8]; :red]
+    @test config.memory_levels[1].peak_bw == 9.0
+    @test config.compute_roofs[1].peak_flops == 1.0
+end
+
+@testset "generate_output_filename: Prepared configuration mode" begin
+    single = Dict("DRAM" => (peak = 100.0, measured = 80.0))
+    multi = merge(single, Dict("L3" => (peak = 300.0, measured = 250.0)))
+    compute = Dict("DP" => (peak = 200.0, measured = 150.0))
+    simple = RooflineParams(single, compute, nothing, [], 1, "NUMA Socket", "AMD-Ryzen", "App")
+    hierarchical = RooflineParams(multi, compute, nothing, [], 1, "NUMA Socket", "AMD-Ryzen", "App")
+
+    @test generate_output_filename(params_to_config(simple)) == "roofline_AMD_Ryzen_numa_socket.png"
+    @test generate_output_filename(params_to_config(hierarchical), SubString("svg!", 1, 3)) ==
+        "roofline_hierarchical_AMD_Ryzen_numa_socket.svg"
+    @test generate_output_filename(params_to_config(hierarchical, OutputOptions(force_simple = true))) ==
+        "roofline_AMD_Ryzen_numa_socket.png"
+    @test generate_output_filename(hierarchical, true, SubString("pdf!", 1, 3)) ==
+        "roofline_hierarchical_AMD_Ryzen_numa_socket.pdf"
+end
 @testset "generate_output_filename: String Transformations" begin
     memory_specs = Dict("DRAM" => (peak = 100.0, measured = 80.0))
     compute_specs = Dict("DP" => (peak = 200.0, measured = 150.0))

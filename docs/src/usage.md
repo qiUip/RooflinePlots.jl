@@ -19,6 +19,19 @@ The simplest way to use RooflinePlots.jl is via the command line interface.
     --app-name="My Application"
 ```
 
+### Running From Any Directory
+
+After installing the dependencies with `Pkg.instantiate()`, link the script into a
+directory on your `PATH`:
+
+```bash
+ln -s "$PWD/roofline.jl" ~/.local/bin/roofline
+roofline --help
+```
+
+Output files are written to the directory you run it from. On Windows, use
+`julia --project=<path to RooflinePlots.jl> <path to RooflinePlots.jl>/roofline.jl`.
+
 ### Multi-Level Memory Hierarchy
 
 ```bash
@@ -198,7 +211,7 @@ with simple API for direct integration within other Julia programs.
 ### Basic Example
 
 ```julia
-using RooflinePlots
+using RooflinePlots, Plots
 
 memory_specs = Dict("DRAM" => (peak=204.8, measured=180.5))
 compute_specs = Dict("DP" => (peak=2150.4, measured=1245.2))
@@ -215,10 +228,17 @@ params = RooflineParams(
 )
 
 config = params_to_config(params)
-plt = create_roofline_plot(config)
+plt = plot(config)
 savefig(plt, "roofline.png")
 print_performance_table(config)
 ```
+
+Set `show_ridges=false` in `OutputOptions` before preparing the configuration:
+`plot(params_to_config(params, OutputOptions(show_ridges=false)))`.
+
+Use `print_performance_table(io, config)` to write a report to a file or buffer
+instead of the console. To get the report as a string, use
+`sprint(print_performance_table, config)`.
 
 ### Hierarchical Memory
 
@@ -238,7 +258,7 @@ params = RooflineParams(
 )
 
 config = params_to_config(params)
-plt = create_roofline_plot(config)
+plt = plot(config)
 savefig(plt, "hierarchical.png")
 ```
 
@@ -306,7 +326,7 @@ output_opts = OutputOptions(
 )
 
 config = params_to_config(params, output_opts)
-plt = create_roofline_plot(config)
+plt = plot(config)
 savefig(plt, "custom_colors.png")
 ```
 
@@ -425,5 +445,5 @@ integration into documents.
 # Julia documentation
 julia> using RooflinePlots
 julia> ?RooflineParams
-julia> ?create_roofline_plot
+julia> ?OutputOptions
 ```
