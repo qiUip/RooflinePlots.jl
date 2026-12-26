@@ -108,3 +108,12 @@ end
 @testset "OutputOptions defaults to PNG" begin
     @test OutputOptions().plot_format == "png"
 end
+
+@testset "OutputOptions validates the table format" begin
+    for format in ("ascii", "org", "markdown", "csv")
+        @test OutputOptions(table_format = format).table_format == format
+    end
+    @test OutputOptions(table_format = :markdown).table_format == "markdown"
+    @test_throws ArgumentError OutputOptions(table_format = "unknown")
+    @test_throws ArgumentError OutputOptions(false, true, "unknown", nothing, nothing, "png")
+end
