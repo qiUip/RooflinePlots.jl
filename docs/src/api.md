@@ -67,5 +67,6 @@ run_cli
 parse_commandline
 get_table_file_extension
 RooflinePlots.validate_positive
+RooflinePlots.validate_measurements
 RooflinePlots.print_help
 ```
