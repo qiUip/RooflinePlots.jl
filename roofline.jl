@@ -1,4 +1,9 @@
-#!/usr/bin/env julia
+#!/bin/sh
+#=
+# Run by the shell, ignored by Julia: resolve symlinks and use this script's project.
+script=$(realpath "$0") || exit 1
+exec julia --project="$(dirname "$script")" "$script" "$@"
+=#
 
 """
 Roofline Model Plot Generator - Main Entry Point

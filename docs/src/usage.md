@@ -19,6 +19,19 @@ The simplest way to use RooflinePlots.jl is via the command line interface.
     --app-name="My Application"
 ```
 
+### Running From Any Directory
+
+After installing the dependencies with `Pkg.instantiate()`, link the script into a
+directory on your `PATH`:
+
+```bash
+ln -s "$PWD/roofline.jl" ~/.local/bin/roofline
+roofline --help
+```
+
+Output files are written to the directory you run it from. On Windows, use
+`julia --project=<path to RooflinePlots.jl> <path to RooflinePlots.jl>/roofline.jl`.
+
 ### Multi-Level Memory Hierarchy
 
 ```bash

@@ -105,7 +105,7 @@ julia --project=. -e 'using Pkg; Pkg.instantiate()'
 This package is under active development. The API is subject to change before
 the 1.0 release.
 
-**Compatibility**: Julia 1.6+
+**Compatibility**: Julia 1.10+
 
 ## License
 
