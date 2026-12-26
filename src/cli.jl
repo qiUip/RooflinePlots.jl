@@ -23,6 +23,20 @@ function validate_positive(value::Real, arg_name::String)
     return value
 end
 
+# Hyphens are reserved for combined measurements
+function validate_type_name(name)
+    contains(name, "-") && error("Type names cannot contain '-': $name (use '_' instead)")
+    return
+end
+
+# Numeric options require "--option=value"; text options also accept "--option value"
+const NUMERIC_OPTIONS = ("--measured-flops", "--num-cores")
+const TYPE_OPTIONS = ("--peak-bw-", "--measured-bw-", "--peak-flops-", "--measured-flops-")
+const TEXT_OPTIONS = (
+    "--topology", "--cpu-name", "--app-name", "--output", "-o", "--table-format",
+    "--mem-colors", "--compute-colors", "--plot-format",
+)
+
 """
     parse_commandline() -> Dict
 
@@ -79,6 +93,13 @@ function parse_commandline()
     while i <= length(ARGS)
         arg = ARGS[i]
 
+        is_numeric = arg in NUMERIC_OPTIONS || any(t -> startswith(arg, t), TYPE_OPTIONS)
+        if is_numeric && !contains(arg, "=")
+            error("Missing value for option: $arg (use $arg=<value>)")
+        elseif arg in TEXT_OPTIONS && (i == length(ARGS) || startswith(ARGS[i + 1], "-"))
+            error("Missing value for option: $arg")
+        end
+
         if startswith(arg, "--peak-bw-")
             # Extract type and value
             rest = arg[11:end]  # Skip "--peak-bw-"
@@ -86,6 +107,7 @@ function parse_commandline()
                 type_name, value_str = split(rest, "=", limit = 2)
                 value = parse(Float64, value_str)
                 validate_positive(value, "--peak-bw-$type_name")
+                validate_type_name(type_name)
 
                 if !haskey(memory_specs, type_name)
                     memory_specs[type_name] = (peak = nothing, measured = nothing)
@@ -101,6 +123,7 @@ function parse_commandline()
                 type_name, value_str = split(rest, "=", limit = 2)
                 value = parse(Float64, value_str)
                 validate_positive(value, "--measured-bw-$type_name")
+                validate_type_name(type_name)
 
                 if !haskey(memory_specs, type_name)
                     memory_specs[type_name] = (peak = nothing, measured = nothing)
@@ -116,6 +139,7 @@ function parse_commandline()
                 type_name, value_str = split(rest, "=", limit = 2)
                 value = parse(Float64, value_str)
                 validate_positive(value, "--peak-flops-$type_name")
+                validate_type_name(type_name)
 
                 if !haskey(compute_specs, type_name)
                     compute_specs[type_name] = (peak = nothing, measured = nothing)
@@ -132,30 +156,10 @@ function parse_commandline()
                 value = parse(Float64, value_str)
                 validate_positive(value, "--measured-flops-$type_part")
 
-                # Check if type_part exists as a single type first
-                if haskey(compute_specs, type_part)
-                    # Single type measurement (type already defined)
-                    old_entry = compute_specs[type_part]
-                    compute_specs[type_part] = (peak = old_entry.peak, measured = value)
-                elseif contains(type_part, "-")
-                    # Could be combined measurement or new type with hyphen
-                    # Simple strategy: try splitting on ALL hyphens first
-                    simple_parts = String.(split(type_part, "-"))
-
-                    if length(simple_parts) >= 2 &&
-                            all(p -> haskey(compute_specs, p) && !isempty(p), simple_parts)
-                        # All parts exist as defined types - this is a combined measurement
-                        push!(combined_flops_groups, (simple_parts, value))
-                    else
-                        # Not a valid combined measurement, treat as single type with hyphen in name
-                        if !haskey(compute_specs, type_part)
-                            compute_specs[type_part] = (peak = nothing, measured = nothing)
-                        end
-                        old_entry = compute_specs[type_part]
-                        compute_specs[type_part] = (peak = old_entry.peak, measured = value)
-                    end
+                if contains(type_part, "-")
+                    # A hyphen always means a combined measurement
+                    push!(combined_flops_groups, (String.(split(type_part, "-")), value))
                 else
-                    # Single type measurement without hyphen
                     if !haskey(compute_specs, type_part)
                         compute_specs[type_part] = (peak = nothing, measured = nothing)
                     end
@@ -165,28 +169,15 @@ function parse_commandline()
             end
             push!(processed, i)
 
-        elseif arg == "--measured-flops" || startswith(arg, "--measured-flops=")
+        elseif startswith(arg, "--measured-flops=")
             # Combined measurement for ALL types: --measured-flops=720
-            value_str =
-                startswith(arg, "--measured-flops=") ? split(arg, "=", limit = 2)[2] :
-                ARGS[i + 1]
-            combined_flops = parse(Float64, value_str)
+            combined_flops = parse(Float64, split(arg, "=", limit = 2)[2])
             validate_positive(combined_flops, "--measured-flops")
-            if !startswith(arg, "--measured-flops=")
-                push!(processed, i + 1)  # Mark next arg as processed
-                i += 1  # Skip next arg
-            end
             push!(processed, i)
 
-        elseif arg == "--num-cores" || startswith(arg, "--num-cores=")
-            value_str =
-                startswith(arg, "--num-cores=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
-            num_cores = parse(Int, value_str)
+        elseif startswith(arg, "--num-cores=")
+            num_cores = parse(Int, split(arg, "=", limit = 2)[2])
             validate_positive(num_cores, "--num-cores")
-            if !startswith(arg, "--num-cores=")
-                push!(processed, i + 1)
-                i += 1
-            end
             push!(processed, i)
 
         elseif arg == "--topology" || startswith(arg, "--topology=")
@@ -194,7 +185,7 @@ function parse_commandline()
                 startswith(arg, "--topology=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             topology = value_str
             if !startswith(arg, "--topology=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -204,7 +195,7 @@ function parse_commandline()
                 startswith(arg, "--cpu-name=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             cpu_name = value_str
             if !startswith(arg, "--cpu-name=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -214,7 +205,7 @@ function parse_commandline()
                 startswith(arg, "--app-name=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             app_name = value_str
             if !startswith(arg, "--app-name=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -228,7 +219,7 @@ function parse_commandline()
                 startswith(arg, "-o=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
             output = value_str
             if !contains(arg, "=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -261,7 +252,7 @@ function parse_commandline()
                 )
             end
             if !startswith(arg, "--table-format=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -276,7 +267,7 @@ function parse_commandline()
             # Import parse_color_palette from config module
             mem_colors = RooflinePlots.parse_color_palette(value_str)
             if !startswith(arg, "--mem-colors=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -288,7 +279,7 @@ function parse_commandline()
             # Import parse_color_palette from config module
             compute_colors = RooflinePlots.parse_color_palette(value_str)
             if !startswith(arg, "--compute-colors=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -303,7 +294,7 @@ function parse_commandline()
                 error("Unknown plot format: '$value_str'. Must be one of: png, pdf, svg")
             end
             if !startswith(arg, "--plot-format=")
-                push!(processed, i + 1)
+                push!(processed, i)
                 i += 1
             end
             push!(processed, i)
@@ -316,27 +307,12 @@ function parse_commandline()
         i += 1
     end
 
-    # Validate that all options were recognized
-    unrecognized = String[]
-    for (idx, arg) in enumerate(ARGS)
-        # Check if this argument wasn't processed and looks like an option
-        if idx ∉ processed && (startswith(arg, "--") || startswith(arg, "-"))
-            # Skip if it's a negative number (not an option)
-            if startswith(arg, "-") && !startswith(arg, "--")
-                try
-                    parse(Float64, arg)
-                    continue  # It's a negative number, not an option
-                catch
-                    # Not a number, it's an unrecognized option
-                end
-            end
-            push!(unrecognized, arg)
-        end
-    end
+    # Validate that all arguments were recognized
+    unrecognized = [arg for (idx, arg) in enumerate(ARGS) if idx ∉ processed]
 
     if !isempty(unrecognized)
         error(
-            "Unknown option(s): " *
+            "Unknown option(s) or argument(s): " *
                 join(unrecognized, ", ") *
                 "\n\nUse --help to see available options.",
         )
@@ -373,6 +349,31 @@ function parse_commandline()
 end
 
 """
+    validate_measurements(args::Dict)
+
+Check that every measurement returned by `parse_commandline` has a matching peak.
+Throws an error listing all the measurements without one.
+"""
+function validate_measurements(args::Dict)
+    problems = String[]
+    for (specs, unit) in ((args["memory_specs"], "bw"), (args["compute_specs"], "flops"))
+        for (name, spec) in specs
+            if !isnothing(spec.measured) && isnothing(spec.peak)
+                push!(problems, "--measured-$unit-$name requires --peak-$unit-$name")
+            end
+        end
+    end
+    for (types, _) in args["combined_flops_groups"], type in types
+        spec = get(args["compute_specs"], type, nothing)
+        if isnothing(spec) || isnothing(spec.peak)
+            push!(problems, "--measured-flops-$(join(types, "-")) requires --peak-flops-$type")
+        end
+    end
+    isempty(problems) || error("Measurements without a peak:\n  " * join(sort!(problems), "\n  "))
+    return
+end
+
+"""
     print_help()
 
 Print help message for CLI.
@@ -389,7 +390,7 @@ function print_help()
           --measured-bw-<TYPE>=<value>  Measured bandwidth for <TYPE> (GB/s)
 
           Examples: --peak-bw-DRAM=204.8, --peak-bw-HBM=1200, --peak-bw-L3=96.42
-          Note: Each --peak-bw-<TYPE> requires matching --measured-bw-<TYPE>
+          Note: Measurements are optional, but each one requires a matching peak
 
         Compute Performance (any type name):
           --peak-flops-<TYPE>=<value>       Peak FLOPS for <TYPE> (GFLOP/s)
@@ -406,7 +407,7 @@ function print_help()
           --topology=<str>          Topology description (default: "Topology")
           --cpu-name=<str>          CPU model name (default: "CPU")
           --app-name=<str>          Application name (default: "Application")
-          --output=<fil>, -o <file> Output filename (auto-generated if not specified)
+          --output=<file>, -o <file> Output filename (auto-generated if not specified)
           --quiet, -q               Suppress table output
           --show, -s                Display plot window
           --hide-ridges             Hide ridge point lines
@@ -473,6 +474,7 @@ generates performance tables and plots, and saves output files.
 function run_cli()
     # Parse command-line arguments
     args = parse_commandline()
+    validate_measurements(args)
 
     # Create RooflineParams from parsed arguments
     params = RooflineParams(

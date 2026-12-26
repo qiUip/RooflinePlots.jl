@@ -141,28 +141,17 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
     end
 
     # Build all memory levels from generic specifications
-    # Each peak MUST have matching measurement (strict 1:1 pairing)
-    memory_measured_map = Dict{String, Float64}()
-
+    # A peak without a measurement still draws its bandwidth line
     for (type_name, spec) in params.memory_specs
         if !isnothing(spec.peak)
-            if !isnothing(spec.measured)
-                # Valid: peak and measurement both specified
-                # Color will be assigned after sorting
-                push!(memory_levels, MemoryLevel(type_name, spec.peak, :black))
-                memory_measured_map[type_name] = spec.measured
-            else
-                # Warning: peak specified but no measurement
-                @warn "Peak bandwidth for $type_name specified ($(spec.peak) GB/s) but no measured-bw-$type_name provided. Skipping $type_name."
-            end
+            # Color will be assigned after sorting
+            push!(memory_levels, MemoryLevel(type_name, spec.peak, :black))
         end
     end
 
     # Ensure at least one valid memory level exists
     if isempty(memory_levels)
-        error(
-            "No valid memory levels found. Each --peak-bw-<type> requires a matching --measured-bw-<type>.",
-        )
+        error("At least one memory level needs a peak (--peak-bw-<TYPE>)")
     end
 
     # Sort memory levels by bandwidth (descending: fastest first, slowest last)
@@ -175,11 +164,6 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         MEMORY_COLORS,
         (ml, color) -> MemoryLevel(ml.name, ml.peak_bw, color),
     )
-
-    # Determine the primary (slowest/main) memory level - used for initial measurements
-    # After sorting descending, this is the last element
-    primary_memory = memory_levels[end]
-    primary_measured_bw = memory_measured_map[primary_memory.name]
 
     # Build compute roofs from generic specifications
     for (type_name, spec) in params.compute_specs
@@ -200,48 +184,27 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
         (roof, color) -> ComputeRoof(roof.name, roof.peak_flops, color),
     )
 
-    # Create initial measurements at primary memory level
-    for roof in compute_roofs
-        roof_measured = get_measured_flops(params, roof.name)
-        if !isnothing(roof_measured)
-            push!(
-                measurements,
-                Measurement(
-                    roof.name,
-                    primary_memory.name,
-                    roof_measured,
-                    primary_measured_bw,
-                ),
-            )
+    # Create measurements for the primary (slowest) memory level first, then the others
+    for memory_level in [memory_levels[end]; memory_levels[1:(end - 1)]]
+        measured_bw = params.memory_specs[memory_level.name].measured
+        isnothing(measured_bw) && continue
+        for roof in compute_roofs
+            roof_measured = get_measured_flops(params, roof.name)
+            if !isnothing(roof_measured)
+                push!(
+                    measurements,
+                    Measurement(roof.name, memory_level.name, roof_measured, measured_bw),
+                )
+            end
         end
     end
 
-    # Create measurements for additional memory levels (if any)
-    for memory_level in memory_levels
-        if memory_level.name == primary_memory.name
-            continue  # Skip primary level (already handled above)
-        end
-
-        # Get measured bandwidth for this memory level
-        measured_bw = memory_measured_map[memory_level.name]
-
-        # Create measurements for all compute types at this memory level
-        if !isnothing(measured_bw)
-            for roof in compute_roofs
-                roof_measured = get_measured_flops(params, roof.name)
-                if !isnothing(roof_measured)
-                    push!(
-                        measurements,
-                        Measurement(
-                            roof.name,
-                            memory_level.name,
-                            roof_measured,
-                            measured_bw,
-                        ),
-                    )
-                end
-            end
-        end
+    # A point needs both values, so one without the other cannot be drawn
+    has_bandwidth = any(m -> !isnothing(params.memory_specs[m.name].measured), memory_levels)
+    has_flops = any(r -> !isnothing(get_measured_flops(params, r.name)), compute_roofs)
+    if has_bandwidth != has_flops
+        missing_value = has_bandwidth ? "FLOPs" : "bandwidth"
+        @warn "No measurements will be shown: there is no measured $missing_value."
     end
 
     # Build combined compute groups from combined measurements

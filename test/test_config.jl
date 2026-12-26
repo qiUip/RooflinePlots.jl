@@ -686,3 +686,29 @@ end
     filename_hier_pdf = generate_output_filename(params, true, "pdf")
     @test filename_hier_pdf == "roofline_hierarchical_Intel_Xeon_8cores_numa.pdf"
 end
+
+@testset "params_to_config: Peaks without measurements" begin
+    make_config(dram, l3, dp) = params_to_config(
+        RooflineParams(
+            Dict("DRAM" => (peak = 100.0, measured = dram), "L3" => (peak = 500.0, measured = l3)),
+            Dict("DP" => (peak = 1000.0, measured = dp)),
+            nothing, [], 8, "NUMA", "CPU", "App",
+        ),
+    )
+
+    # A blank roofline keeps every peak and needs no warning
+    blank = @test_logs make_config(nothing, nothing, nothing)
+    @test [m.name for m in blank.memory_levels] == ["L3", "DRAM"]
+    @test isempty(blank.measurements)
+
+    # Only the measured memory levels get a point
+    for (dram, l3, name) in ((80.0, nothing, "DRAM"), (nothing, 300.0, "L3"))
+        config = @test_logs make_config(dram, l3, 200.0)
+        @test length(config.memory_levels) == 2
+        @test [m.memory_name for m in config.measurements] == [name]
+    end
+
+    # Half a measurement cannot be drawn
+    @test_logs (:warn, r"no measured bandwidth") make_config(nothing, nothing, 200.0)
+    @test_logs (:warn, r"no measured FLOPs") make_config(80.0, nothing, nothing)
+end

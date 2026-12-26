@@ -153,11 +153,16 @@ Examples: `--measured-flops=720.0`, `--measured-flops-DP-SP=720.0`
 
 **Requirements**:
 
-- Each memory type needs both peak and measured values
-- Each compute peak needs either an individual measurement or inclusion in a
-  combined measurement
+- At least one memory peak and one compute peak
+- Measurements are optional: with peaks only, a blank roofline is drawn
+- Every measurement needs a matching peak. For a combined measurement, each type
+  needs its own peak
+- Showing a measurement requires both a measured bandwidth and measured FLOPs
 
-**Type naming**: Avoid hyphens in type names (use underscores instead: `DP_AVX`,
+**Option format**: Numeric options must use `=` (`--num-cores=24`). Text options such as
+`--output` and `--app-name` also accept a space (`-o plot.png`).
+
+**Type naming**: Type names cannot contain hyphens (use underscores instead: `DP_AVX`,
 `FP32_TENSOR`)
 
 ### Metadata
