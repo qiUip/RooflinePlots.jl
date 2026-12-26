@@ -342,14 +342,25 @@ end
     @test plt[1][:yaxis][:lims] == (100.0, 240.0)
 end
 
-@testset "Roofline plotting rejects keyword arguments" begin
+@testset "Roofline plotting accepts only figure keywords" begin
     config = RooflineConfig(
         [ComputeRoof("DP", 1000.0, :black)], [MemoryLevel("DRAM", 100.0, :blue)],
         Measurement[], [], 8, "NUMA", "CPU", "App", true, true, "ascii",
     )
-    expected = ArgumentError("plot(config) does not accept keyword arguments.")
-    @test_throws expected plot(config; size = (600, 400))
-    @test_throws expected plot(config; show_ridges = false)
+    plt = plot(config; title = "Custom", size = (600, 400), legend = :topleft)
+    default = plot(config)
+    @test plt[1][:title] == "Custom"
+    @test plt.attr[:size] == (600, 400)
+    @test plt[1][:legend_position] == :topleft
+    @test plt[1][:xaxis][:lims] == default[1][:xaxis][:lims]
+    @test length(plt.series_list) == length(default.series_list)
+
+    for kwargs in (
+            (; show_ridges = false), (; nonsense = 1), (; xscale = :log10),
+            (; xlims = (1, 5)), (; color = :green),
+        )
+        @test_throws ArgumentError plot(config; kwargs...)
+    end
 end
 
 @testset "Roofline plotting requires GR" begin

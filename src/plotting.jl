@@ -251,8 +251,17 @@ end
 axes_style(::LinearAxes) = ("Roofline Analysis", :identity)
 axes_style(::LogLogAxes) = ("Hierarchical Roofline", :log10)
 
+"""
+    plot(config::RooflineConfig; kwargs...)
+
+Create a Roofline plot from a prepared configuration, using the GR backend.
+
+Keywords override the default figure options: `xlabel`, `ylabel`, `title`, `legend`, `size`,
+`dpi`, `grid`, `gridalpha`, `gridstyle`, `framestyle`, `titlefontsize`, `labelfontsize`,
+`legendfontsize` and `margin`. Any other keyword throws an `ArgumentError`. Roofline
+settings such as axis scales, colors and ridge lines belong in [`OutputOptions`](@ref).
+"""
 function Plots.plot(config::RooflineConfig; kwargs...)
-    isempty(kwargs) || throw(ArgumentError("plot(config) does not accept keyword arguments."))
     if !(Plots.backend() isa Plots.GRBackend)
         throw(ArgumentError("Roofline plots require GR. Call Plots.gr() before plotting."))
     end
@@ -260,12 +269,10 @@ function Plots.plot(config::RooflineConfig; kwargs...)
     title_type, scale = axes_style(axes)
     title_text = "$title_type: $(config.app_name)\n$(config.num_cores) cores, $(config.topology), $(config.cpu_name)"
 
-    plt = plot(
+    options = (;
         xlabel = "Arithmetic Intensity (FLOP/Byte)",
         ylabel = "Performance (GFLOP/s)",
         title = title_text,
-        xscale = scale,
-        yscale = scale,
         legend = :bottomright,
         size = (1000, 700),
         dpi = 300,
@@ -278,7 +285,17 @@ function Plots.plot(config::RooflineConfig; kwargs...)
         legendfontsize = 9,
         margin = 5Plots.mm,
     )
+    unsupported = setdiff(keys(kwargs), keys(options))
+    if !isempty(unsupported)
+        throw(
+            ArgumentError(
+                "Unsupported keyword(s) for plot(config): $(join(unsupported, ", ")). " *
+                    "Supported: $(join(keys(options), ", ")).",
+            ),
+        )
+    end
 
+    plt = plot(; options..., kwargs..., xscale = scale, yscale = scale)
     draw_roofline!(plt, config, axes)
 
     return plt
