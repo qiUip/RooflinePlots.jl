@@ -29,9 +29,12 @@ function validate_type_name(name)
     return
 end
 
-# Numeric options require "--option=value"; text options also accept "--option value"
-const NUMERIC_OPTIONS = ("--measured-flops", "--num-cores")
-const TYPE_OPTIONS = ("--peak-bw-", "--measured-bw-", "--peak-flops-", "--measured-flops-")
+# Numeric options require "--option=value"; text options also accept "--option value".
+# Names ending in "-" are followed by a type name.
+const NUMERIC_OPTIONS = (
+    "--peak-bw-", "--measured-bw-", "--peak-flops-", "--measured-flops-",
+    "--measured-flops", "--num-cores",
+)
 const TEXT_OPTIONS = (
     "--topology", "--cpu-name", "--app-name", "--output", "-o", "--table-format",
     "--mem-colors", "--compute-colors", "--plot-format",
@@ -54,7 +57,7 @@ function parse_commandline()
     ARGS = expand_json_input(Base.ARGS)
 
     # Show help if no arguments provided
-    if isempty(ARGS)
+    if isempty(Base.ARGS)
         print_help()
         exit(0)
     end
@@ -96,7 +99,9 @@ function parse_commandline()
     while i <= length(ARGS)
         arg = ARGS[i]
 
-        is_numeric = arg in NUMERIC_OPTIONS || any(t -> startswith(arg, t), TYPE_OPTIONS)
+        is_numeric = any(NUMERIC_OPTIONS) do option
+            endswith(option, "-") ? startswith(arg, option) : arg == option
+        end
         if is_numeric && !contains(arg, "=")
             error("Missing value for option: $arg (use $arg=<value>)")
         elseif arg in TEXT_OPTIONS && (i == length(ARGS) || startswith(ARGS[i + 1], "-"))

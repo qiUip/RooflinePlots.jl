@@ -959,6 +959,11 @@ end
         @test_throws expected parse_args(option)
         @test_throws expected parse_args(option, "8")
     end
+    # Only typed options accept a suffix
+    for option in ("--num-cores-extra", "--measured-flopsDP")
+        err = @test_throws ErrorException parse_args(option)
+        @test occursin("Unknown option(s) or argument(s): $option", err.value.msg)
+    end
 end
 
 @testset "parse_commandline: Text options need a value" begin

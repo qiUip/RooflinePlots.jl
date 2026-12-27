@@ -13,8 +13,7 @@ the problems found.
 """
 function validate_json_options(options, file)
     types(prefix) = [
-        name[(length(prefix) + 1):end] for (name, value) in options
-            if startswith(name, prefix) && !isnothing(value)
+        name[(length(prefix) + 1):end] for name in keys(options) if startswith(name, prefix)
     ]
     problems = String[]
     # Hyphens are reserved for combined FLOPs measurements
@@ -40,7 +39,7 @@ function validate_json_options(options, file)
             push!(problems, "$type is in more than one \"measured-flops-<TYPE>\"")
         end
     end
-    if !isnothing(get(options, "measured-flops", nothing)) && !isempty(typed)
+    if haskey(options, "measured-flops") && !isempty(typed)
         push!(problems, "\"measured-flops\" cannot be used with \"measured-flops-<TYPE>\"")
     end
 
@@ -66,19 +65,23 @@ function expand_json_input(args)
         if last_idx > length(args) || startswith(args[last_idx], "-")
             error("Missing value for option: --input")
         end
+        file = args[last_idx]
+    else
+        file = split(args[idx], "=", limit = 2)[2]
     end
-    file = last(split(args[last_idx], "--input="))
     cli_args = String[args[1:(idx - 1)]; args[(last_idx + 1):end]]
     cli_names = first.(split.(cli_args, "="))
 
     isfile(file) || error("Input file not found: $file")
     options = JSON.parsefile(String(file))
     options isa AbstractDict || error("Input file must contain a JSON object: $file")
+    # Options set to false or null count as not given
+    filter!(((_, value),) -> value !== false && !isnothing(value), options)
     validate_json_options(options, file)
 
     file_args = String[]
     for (name, value) in options
-        if "--$name" in cli_names || value === false || isnothing(value)
+        if "--$name" in cli_names
             continue
         elseif value === true
             push!(file_args, "--$name")

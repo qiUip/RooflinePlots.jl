@@ -33,6 +33,25 @@
                 ["--output=a.png", "-o", "b.png"]
         end
 
+        @testset "Paths containing --input=" begin
+            mkpath(joinpath(dir, "run--input=baseline"))
+            path = joinpath(dir, "run--input=baseline", "options.json")
+            write(path, """{"num-cores": 64}""")
+            @test RooflinePlots.expand_json_input(["--input=$path"]) == ["--num-cores=64"]
+            @test RooflinePlots.expand_json_input(["--input", path]) == ["--num-cores=64"]
+        end
+
+        @testset "false and null count as not given" begin
+            for value in ("false", "null")
+                json = """{"peak-flops-DP": 2, "measured-flops-DP": 1, "measured-flops": $value}"""
+                @test expand(json, input) == ["--peak-flops-DP=2", "--measured-flops-DP=1"]
+                json = """{"peak-bw-L3": $value, "measured-bw-L3": 1}"""
+                @test_throws r"\"measured-bw-L3\" has no \"peak-bw-L3\"" expand(json, input, "--peak-bw-L3=5")
+            end
+            # Zero is a value, left for the command-line checks to reject
+            @test expand("""{"num-cores": 0}""", input) == ["--num-cores=0"]
+        end
+
         @testset "Invalid input" begin
             @test_throws ErrorException("Missing value for option: --input") expand("{}", "--input")
             @test_throws ErrorException("Missing value for option: --input") expand("{}", "--input", "--quiet")
@@ -96,6 +115,13 @@
                 @test_throws r"--measured-bw-L3 requires --peak-bw-L3" RooflinePlots.validate_measurements(
                     parse_commandline()
                 )
+
+                # An empty file is an error, not a request for help
+                for json in ("{}", """{"quiet": false}""")
+                    write(file, json)
+                    append!(empty!(ARGS), [input])
+                    @test_throws r"no compute peak" RooflinePlots.run_cli()
+                end
 
                 write(file, """{"peak-bandwidth-DRAM": 200}""")
                 @test_throws r"Unknown option.*--peak-bandwidth-DRAM=200" parse_commandline()
