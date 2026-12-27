@@ -14,7 +14,9 @@ and bottleneck. Supports multiple table formats (ascii, org, markdown, csv). Han
 """
 function print_performance_table(config::RooflineConfig)
     if isempty(config.measurements)
-        println("No measurements to display.")
+        println(
+            config.table_format == "csv" ? "Metric,Value" : "No measurements to display.",
+        )
         return
     end
 

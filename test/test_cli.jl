@@ -1015,3 +1015,29 @@ end
         @test occursin("cannot contain '-': A-B", err.value.msg)
     end
 end
+
+@testset "CLI: Ridge Below the Minimum Ridgeline Value Fails Before Any Output" begin
+    original_args = copy(ARGS)
+    mktempdir() do dir
+        output = joinpath(dir, "plot.png")
+        try
+            empty!(ARGS)
+            append!(
+                ARGS,
+                [
+                    "--peak-bw-DRAM=1000",
+                    "--peak-bw-L3=2000",
+                    "--peak-flops-DP=10",
+                    "--save-table",
+                    "--output=$output",
+                ],
+            )
+            err = @test_throws ErrorException RooflinePlots.run_cli()
+            @test occursin("rightmost hardware ridge", err.value.msg)
+            @test isempty(readdir(dir))
+        finally
+            empty!(ARGS)
+            append!(ARGS, original_args)
+        end
+    end
+end

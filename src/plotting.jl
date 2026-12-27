@@ -6,36 +6,37 @@ using Plots
 using Printf
 
 """
-    plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool=true)
+    calculate_xlimits(config::RooflineConfig) -> Tuple{Float64, Float64}
 
-Add Roofline elements (roofs, memory lines, ridges, measurements, labels) to an existing plot.
+Calculate the arithmetic intensity axis limits. Throws an error if the rightmost
+ridge point is less than twice the default minimum x value, which leaves no room for its memory line.
 """
-function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
+function calculate_xlimits(config::RooflineConfig)
     top_roof = maximum(r -> r.peak_flops, config.compute_roofs)
     bottom_roof = minimum(r -> r.peak_flops, config.compute_roofs)
     fastest_memory = maximum(m -> m.peak_bw, config.memory_levels)
     slowest_memory = minimum(m -> m.peak_bw, config.memory_levels)
 
-    # Calculate dynamic axis limits based on actual data
-    # ymin: Use 50% of bottom roof or lowest measurement, whichever is lower
-    min_measurement_flops =
-        isempty(config.measurements) ? bottom_roof :
-        minimum(m -> m.flops, config.measurements)
-    ymin = min(bottom_roof, min_measurement_flops) * 0.5
+    xmin_floor = config.simple_mode ? 0.5 : 0.1
 
-    ymax = top_roof * 1.2
+    min_ridge = 2 * xmin_floor
+    ridge_point = top_roof / slowest_memory
+    if ridge_point < min_ridge
+        error(
+            "The rightmost hardware ridge ($(round(ridge_point, sigdigits = 3)) FLOP/Byte) " *
+                "is below the minimum ridgeline value for plotting ($min_ridge FLOP/Byte)",
+        )
+    end
 
     # xmin: Based on ridge point of fastest memory or measurements
-    if !isempty(config.measurements)
-        min_ai = minimum(m -> m.flops / m.bandwidth, config.measurements)
-        xmin =
-            config.simple_mode ?
-            max(0.5, min(bottom_roof / fastest_memory * 0.2, min_ai * 0.5)) :
-            max(0.1, min((top_roof / fastest_memory) * 0.15, min_ai * 0.5))
+    xmin =
+        config.simple_mode ? bottom_roof / fastest_memory * 0.2 :
+        top_roof / fastest_memory * 0.15
+    if isempty(config.measurements)
+        xmin = max(xmin_floor, xmin)
     else
-        xmin =
-            config.simple_mode ? max(0.5, bottom_roof / fastest_memory * 0.2) :
-            max(0.1, (top_roof / fastest_memory) * 0.15)
+        min_ai = minimum(m -> m.flops / m.bandwidth, config.measurements)
+        xmin = min_ai <= xmin_floor ? min_ai * 0.5 : max(xmin_floor, min(xmin, min_ai * 0.5))
     end
 
     # xmax: Based on ridge point of slowest memory or measurements
@@ -54,6 +55,30 @@ function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
     if config.simple_mode && xmax - xmin < 5
         xmax = xmin + 5
     end
+
+    return xmin, xmax
+end
+
+"""
+    plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool=true)
+
+Add Roofline elements (roofs, memory lines, ridges, measurements, labels) to an existing plot.
+"""
+function plot_roofline!(plt, config::RooflineConfig; show_ridges::Bool = true)
+    top_roof = maximum(r -> r.peak_flops, config.compute_roofs)
+    bottom_roof = minimum(r -> r.peak_flops, config.compute_roofs)
+    fastest_memory = maximum(m -> m.peak_bw, config.memory_levels)
+
+    # Calculate dynamic axis limits based on actual data
+    # ymin: Use 50% of bottom roof or lowest measurement, whichever is lower
+    min_measurement_flops =
+        isempty(config.measurements) ? bottom_roof :
+        minimum(m -> m.flops, config.measurements)
+    ymin = min(bottom_roof, min_measurement_flops) * 0.5
+
+    ymax = top_roof * 1.2
+
+    xmin, xmax = calculate_xlimits(config)
 
     # Draw memory bandwidth lines
     for memory in config.memory_levels

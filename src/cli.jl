@@ -264,7 +264,6 @@ function parse_commandline()
         elseif arg == "--mem-colors" || startswith(arg, "--mem-colors=")
             value_str =
                 startswith(arg, "--mem-colors=") ? split(arg, "=", limit = 2)[2] : ARGS[i + 1]
-            # Import parse_color_palette from config module
             mem_colors = RooflinePlots.parse_color_palette(value_str)
             if !startswith(arg, "--mem-colors=")
                 push!(processed, i)
@@ -276,7 +275,6 @@ function parse_commandline()
             value_str =
                 startswith(arg, "--compute-colors=") ? split(arg, "=", limit = 2)[2] :
                 ARGS[i + 1]
-            # Import parse_color_palette from config module
             compute_colors = RooflinePlots.parse_color_palette(value_str)
             if !startswith(arg, "--compute-colors=")
                 push!(processed, i)
@@ -500,6 +498,10 @@ function run_cli()
     # Convert params to config for table and plot generation
     config = params_to_config(params, output_opts)
 
+    # Create the plot first so that unsupported peaks fail before any output
+    show_ridges = !args["hide_ridges"]
+    plt = create_roofline_plot(config, show_ridges = show_ridges)
+
     # Print performance table unless --quiet flag is set
     # Also capture output if save_table is requested
     table_output = ""
@@ -524,10 +526,6 @@ function run_cli()
             println()  # Add blank line after table
         end
     end
-
-    # Create and save plot
-    show_ridges = !args["hide_ridges"]
-    plt = create_roofline_plot(config, show_ridges = show_ridges)
 
     output_file = if isnothing(args["output"])
         generate_output_filename(params, !config.simple_mode, output_opts.plot_format)

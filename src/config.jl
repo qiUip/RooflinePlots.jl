@@ -185,7 +185,9 @@ function params_to_config(params::RooflineParams, output_opts::OutputOptions)
     )
 
     # Create measurements for the primary (slowest) memory level first, then the others
-    for memory_level in [memory_levels[end]; memory_levels[1:(end - 1)]]
+    slowest = lastindex(memory_levels)
+    for i in Iterators.flatten((slowest, 1:(slowest - 1)))
+        memory_level = memory_levels[i]
         measured_bw = params.memory_specs[memory_level.name].measured
         isnothing(measured_bw) && continue
         for roof in compute_roofs
