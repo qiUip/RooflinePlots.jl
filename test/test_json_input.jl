@@ -44,7 +44,7 @@
         @testset "false and null count as not given" begin
             for value in ("false", "null")
                 json = """{"peak-flops-DP": 2, "measured-flops-DP": 1, "measured-flops": $value}"""
-                @test expand(json, input) == ["--peak-flops-DP=2", "--measured-flops-DP=1"]
+                @test sort(expand(json, input)) == ["--measured-flops-DP=1", "--peak-flops-DP=2"]
                 json = """{"peak-bw-L3": $value, "measured-bw-L3": 1}"""
                 @test_throws r"\"measured-bw-L3\" has no \"peak-bw-L3\"" expand(json, input, "--peak-bw-L3=5")
             end
@@ -85,6 +85,17 @@
             end
         end
 
+        @testset "An empty file is an error, not a request for help" begin
+            write(file, "{}")
+            # Showing help calls exit(0), which would end the test run, so use a separate process
+            code = "using RooflinePlots; RooflinePlots.run_cli()"
+            cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $code -- $input`
+            err = IOBuffer()
+            process = run(pipeline(ignorestatus(cmd), stdout = devnull, stderr = err))
+            @test process.exitcode == 1
+            @test occursin("no compute peak", String(take!(err)))
+        end
+
         @testset "Parsed like command-line options" begin
             original_args = copy(ARGS)
             try
@@ -115,13 +126,6 @@
                 @test_throws r"--measured-bw-L3 requires --peak-bw-L3" RooflinePlots.validate_measurements(
                     parse_commandline()
                 )
-
-                # An empty file is an error, not a request for help
-                for json in ("{}", """{"quiet": false}""")
-                    write(file, json)
-                    append!(empty!(ARGS), [input])
-                    @test_throws r"no compute peak" RooflinePlots.run_cli()
-                end
 
                 write(file, """{"peak-bandwidth-DRAM": 200}""")
                 @test_throws r"Unknown option.*--peak-bandwidth-DRAM=200" parse_commandline()

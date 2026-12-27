@@ -143,11 +143,11 @@ Options can be stored in a JSON file and reused with `--input`:
 ./roofline.jl --input=epyc.json --measured-flops-DP=1500 -o run2.png
 ```
 
-Every command line option can be used: the key is the option name without the leading
-`--`. Use `true` for options that take no value, and a list for color palettes. Options
-given on the command line take precedence over the file. Each measurement in the file needs
-its peak in the same file, but measurements can be added on the command line. Output paths are relative to the
-directory the command is run from, not to the JSON file.
+Use long option names without `--` as JSON keys. `--input` is command-line only.
+Use `true` for options that take no value, and a list for color palettes. A command-line
+value replaces the same option from the file. Each measurement in the file that names a
+type needs its peak in the same file, but measurements can be added on the command line.
+Output paths are relative to the directory the command is run from, not to the JSON file.
 
 ## Command Line Options
 
