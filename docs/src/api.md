@@ -52,6 +52,7 @@ determine_bottleneck
 ```@docs
 create_roofline_plot
 plot_roofline!
+RooflinePlots.calculate_xlimits
 ```
 
 ## Reporting Functions
