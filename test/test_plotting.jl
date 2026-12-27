@@ -147,6 +147,64 @@ end
     @test plt isa Plots.Plot
 end
 
+@testset "Minimum Ridgeline Value for Plotting" begin
+    function config_for(peak_flops, simple_mode)
+        return RooflineConfig(
+            [ComputeRoof("DP", peak_flops, :red)],
+            [MemoryLevel("L3", 2000.0, :darkgreen), MemoryLevel("DRAM", 1000.0, :blue)],
+            Measurement[],
+            [],
+            8,
+            "NUMA",
+            "Intel Xeon",
+            "TestApp",
+            simple_mode,
+            "ascii",
+        )
+    end
+
+    # DRAM has the rightmost ridge: peak_flops / 1000
+    for (simple_mode, min_ridge, ridge_below) in ((true, 1.0, 0.99), (false, 0.2, 0.199))
+        below = config_for(1000.0 * ridge_below, simple_mode)
+        err = @test_throws ErrorException create_roofline_plot(below)
+        @test occursin("rightmost hardware ridge ($ridge_below FLOP/Byte)", err.value.msg)
+        @test occursin("minimum ridgeline value for plotting ($min_ridge FLOP/Byte)", err.value.msg)
+
+        # A ridge exactly at the minimum is accepted
+        at_minimum = config_for(1000.0 * min_ridge, simple_mode)
+        @test create_roofline_plot(at_minimum) isa Plots.Plot
+    end
+end
+
+@testset "Measured Points Below the xmin Floor Expand the View" begin
+    # Peak ridge points are low enough that the floor (0.5 simple, 0.1 hierarchical) applies
+    function xmin_for(simple_mode, measured_ai...)
+        config = RooflineConfig(
+            [ComputeRoof("DP", 100.0, :red)],
+            [MemoryLevel("L3", 500.0, :darkgreen), MemoryLevel("DRAM", 100.0, :blue)],
+            [Measurement("DP", "DRAM", ai * 50.0, 50.0) for ai in measured_ai],
+            [],
+            8,
+            "NUMA",
+            "Intel Xeon",
+            "TestApp",
+            simple_mode,
+            "ascii",
+        )
+        return RooflinePlots.calculate_xlimits(config)[1]
+    end
+
+    for (simple_mode, floor) in ((true, 0.5), (false, 0.1))
+        # No measurements, or all of them above the floor: the floor holds
+        @test xmin_for(simple_mode) == floor
+        @test xmin_for(simple_mode, 1.2 * floor, 1.0) == floor
+
+        # The lowest point at or below the floor sets the limit
+        @test xmin_for(simple_mode, floor) ≈ 0.5 * floor
+        @test xmin_for(simple_mode, 0.4 * floor, 1.0) ≈ 0.2 * floor
+    end
+end
+
 @testset "Unique Point Tracking: Duplicate Measurements" begin
     # Test that duplicate measurement coordinates are handled
     # (same memory_name, same AI, same flops)

@@ -154,6 +154,32 @@ end
     @test occursin("No measurements", output)
 end
 
+@testset "print_performance_table: No Measurements as CSV" begin
+    config = RooflineConfig(
+        [ComputeRoof("DP", 200.0, :orange)],
+        [MemoryLevel("DRAM", 100.0, :blue)],
+        Measurement[],
+        [],  # combined_compute_groups
+        8,
+        "NUMA",
+        "Intel Xeon",
+        "TestApp",
+        true,
+        "csv",
+    )
+
+    output = mktemp() do path, io
+        redirect_stdout(io) do
+            print_performance_table(config)
+        end
+        close(io)
+        read(path, String)
+    end
+
+    # Header only, so the output is still valid CSV
+    @test output == "Metric,Value\n"
+end
+
 @testset "print_performance_table: Table Structure" begin
     compute_roofs = [ComputeRoof("DP", 200.0, :orange)]
     memory_levels = [MemoryLevel("DRAM", 100.0, :blue)]

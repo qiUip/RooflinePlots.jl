@@ -362,36 +362,6 @@ end
     end
 end
 
-@testset "parse_commandline: Hyphenated Type Names" begin
-    # Test type names with hyphens (e.g., FP-32, INT-8)
-    # Note: Combining hyphenated types is ambiguous, so we test individual types only
-    original_args = copy(ARGS)
-    try
-        empty!(ARGS)
-        push!(ARGS, "--peak-bw-DRAM=100.0")
-        push!(ARGS, "--measured-bw-DRAM=80.0")
-        push!(ARGS, "--peak-flops-FP-32=4000.0")
-        push!(ARGS, "--measured-flops-FP-32=3500.0")
-        push!(ARGS, "--peak-flops-INT-8=12000.0")
-        push!(ARGS, "--measured-flops-INT-8=11000.0")
-        push!(ARGS, "--topology=Test")
-        push!(ARGS, "--cpu-name=TestCPU")
-        push!(ARGS, "--app-name=TestApp")
-
-        args = parse_commandline()
-
-        @test haskey(args["compute_specs"], "FP-32")
-        @test args["compute_specs"]["FP-32"].peak == 4000.0
-        @test args["compute_specs"]["FP-32"].measured == 3500.0
-        @test haskey(args["compute_specs"], "INT-8")
-        @test args["compute_specs"]["INT-8"].peak == 12000.0
-        @test args["compute_specs"]["INT-8"].measured == 11000.0
-    finally
-        empty!(ARGS)
-        append!(ARGS, original_args)
-    end
-end
-
 @testset "get_table_file_extension: All Formats" begin
     @test get_table_file_extension("ascii") == ".dat"
     @test get_table_file_extension("org") == ".org"
@@ -952,4 +922,122 @@ end
     end
 
     append!(ARGS, original_args)
+end
+
+# Run parse_commandline with the given arguments, restoring ARGS afterwards
+function parse_args(args...)
+    original_args = copy(ARGS)
+    try
+        append!(empty!(ARGS), args)
+        return parse_commandline()
+    finally
+        append!(empty!(ARGS), original_args)
+    end
+end
+
+@testset "parse_commandline: Text options accept space-separated values" begin
+    for (option, value, key, expected) in (
+            ("-o", "plot.png", "output", "plot.png"),
+            ("--output", "plot.png", "output", "plot.png"),
+            ("--topology", "2 sockets", "topology", "2 sockets"),
+            ("--cpu-name", "TestCPU", "cpu_name", "TestCPU"),
+            ("--app-name", "TestApp", "app_name", "TestApp"),
+            ("--table-format", "csv", "table_format", "csv"),
+            ("--mem-colors", "red,blue", "mem_colors", [:red, :blue]),
+            ("--compute-colors", "red,blue", "compute_colors", [:red, :blue]),
+            ("--plot-format", "pdf", "plot_format", "pdf"),
+        )
+        args = parse_args(option, value, "--quiet")
+        @test args[key] == expected
+        @test args["quiet"]
+    end
+end
+
+@testset "parse_commandline: Numeric options require =" begin
+    for option in ("--num-cores", "--measured-flops", "--peak-bw-DRAM", "--measured-flops-DP")
+        expected = ErrorException("Missing value for option: $option (use $option=<value>)")
+        @test_throws expected parse_args(option)
+        @test_throws expected parse_args(option, "8")
+    end
+end
+
+@testset "parse_commandline: Text options need a value" begin
+    for option in ("-o", "--app-name")
+        expected = ErrorException("Missing value for option: $option")
+        @test_throws expected parse_args(option)
+        @test_throws expected parse_args(option, "--quiet")
+    end
+end
+
+@testset "parse_commandline: Combined groups do not depend on order" begin
+    peaks = ("--peak-flops-DP=200", "--peak-flops-SP=400")
+    group = "--measured-flops-DP-SP=150"
+    for args in ((peaks..., group), (group, peaks...))
+        parsed = parse_args(args...)
+        @test parsed["combined_flops_groups"] == [(["DP", "SP"], 150.0)]
+        @test !haskey(parsed["compute_specs"], "DP-SP")
+    end
+end
+
+@testset "parse_commandline: Stray arguments" begin
+    for stray in ("stray", "-5")
+        err = @test_throws ErrorException parse_args("--output", "plot.png", stray)
+        @test occursin("argument(s): $stray\n", err.value.msg)
+    end
+end
+
+@testset "validate_measurements: Every measurement needs a peak" begin
+    validate(args...) = RooflinePlots.validate_measurements(parse_args(args...))
+    peaks = ("--peak-bw-DRAM=200", "--peak-flops-DP=200", "--peak-flops-SP=400")
+
+    # Valid: individual, combined, for all types, and a peak without a measurement
+    @test isnothing(validate(peaks..., "--measured-bw-DRAM=100", "--measured-flops-DP=150"))
+    @test isnothing(validate("--measured-flops-DP-SP=150", peaks...))
+    @test isnothing(validate(peaks..., "--measured-flops=150"))
+
+    # Combined measurement with only one of its peaks
+    err = @test_throws ErrorException validate("--peak-flops-DP=200", "--measured-flops-DP-SP=150")
+    @test occursin("--measured-flops-DP-SP requires --peak-flops-SP", err.value.msg)
+    @test !occursin("requires --peak-flops-DP", err.value.msg)
+
+    # All problems are reported together
+    err = @test_throws ErrorException validate(
+        peaks..., "--measured-flops-DPP=150", "--measured-bw-L3=100"
+    )
+    @test occursin("--measured-bw-L3 requires --peak-bw-L3", err.value.msg)
+    @test occursin("--measured-flops-DPP requires --peak-flops-DPP", err.value.msg)
+end
+
+@testset "parse_commandline: Type names cannot contain hyphens" begin
+    # A hyphen always means a combined measurement
+    for option in ("--peak-flops", "--peak-bw", "--measured-bw")
+        err = @test_throws ErrorException parse_args("$option-A-B=100")
+        @test occursin("cannot contain '-': A-B", err.value.msg)
+    end
+end
+
+@testset "CLI: Ridge Below the Minimum Ridgeline Value Fails Before Any Output" begin
+    original_args = copy(ARGS)
+    mktempdir() do dir
+        output = joinpath(dir, "plot.png")
+        try
+            empty!(ARGS)
+            append!(
+                ARGS,
+                [
+                    "--peak-bw-DRAM=1000",
+                    "--peak-bw-L3=2000",
+                    "--peak-flops-DP=10",
+                    "--save-table",
+                    "--output=$output",
+                ],
+            )
+            err = @test_throws ErrorException RooflinePlots.run_cli()
+            @test occursin("rightmost hardware ridge", err.value.msg)
+            @test isempty(readdir(dir))
+        finally
+            empty!(ARGS)
+            append!(ARGS, original_args)
+        end
+    end
 end

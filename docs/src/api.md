@@ -52,6 +52,7 @@ determine_bottleneck
 ```@docs
 create_roofline_plot
 plot_roofline!
+RooflinePlots.calculate_xlimits
 ```
 
 ## Reporting Functions
@@ -67,5 +68,6 @@ run_cli
 parse_commandline
 get_table_file_extension
 RooflinePlots.validate_positive
+RooflinePlots.validate_measurements
 RooflinePlots.print_help
 ```
