@@ -9,6 +9,10 @@ and performance analysis. It uses the RooflinePlots module for all functionality
 See --help for usage information.
 """
 
+# Use the packages installed for this project, wherever the script is run from
+import Pkg
+Pkg.activate(@__DIR__)
+
 # Load the module by including it directly
 include("src/RooflinePlots.jl")
 using .RooflinePlots

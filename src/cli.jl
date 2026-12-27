@@ -29,9 +29,12 @@ function validate_type_name(name)
     return
 end
 
-# Numeric options require "--option=value"; text options also accept "--option value"
-const NUMERIC_OPTIONS = ("--measured-flops", "--num-cores")
-const TYPE_OPTIONS = ("--peak-bw-", "--measured-bw-", "--peak-flops-", "--measured-flops-")
+# Numeric options require "--option=value"; text options also accept "--option value".
+# Names ending in "-" are followed by a type name.
+const NUMERIC_OPTIONS = (
+    "--peak-bw-", "--measured-bw-", "--peak-flops-", "--measured-flops-",
+    "--measured-flops", "--num-cores",
+)
 const TEXT_OPTIONS = (
     "--topology", "--cpu-name", "--app-name", "--output", "-o", "--table-format",
     "--mem-colors", "--compute-colors", "--plot-format",
@@ -50,8 +53,11 @@ Returns a dictionary with:
 - Standard metadata fields
 """
 function parse_commandline()
+    # Local copy, with any JSON input file replaced by its options
+    ARGS = expand_json_input(Base.ARGS)
+
     # Show help if no arguments provided
-    if isempty(ARGS)
+    if isempty(Base.ARGS)
         print_help()
         exit(0)
     end
@@ -93,7 +99,9 @@ function parse_commandline()
     while i <= length(ARGS)
         arg = ARGS[i]
 
-        is_numeric = arg in NUMERIC_OPTIONS || any(t -> startswith(arg, t), TYPE_OPTIONS)
+        is_numeric = any(NUMERIC_OPTIONS) do option
+            endswith(option, "-") ? startswith(arg, option) : arg == option
+        end
         if is_numeric && !contains(arg, "=")
             error("Missing value for option: $arg (use $arg=<value>)")
         elseif arg in TEXT_OPTIONS && (i == length(ARGS) || startswith(ARGS[i + 1], "-"))
@@ -349,8 +357,8 @@ end
 """
     validate_measurements(args::Dict)
 
-Check that every measurement returned by `parse_commandline` has a matching peak.
-Throws an error listing all the measurements without one.
+Check that every measurement returned by `parse_commandline` has a matching peak, and that
+no compute type is measured more than once. Throws an error listing all the problems found.
 """
 function validate_measurements(args::Dict)
     problems = String[]
@@ -367,7 +375,21 @@ function validate_measurements(args::Dict)
             push!(problems, "--measured-flops-$(join(types, "-")) requires --peak-flops-$type")
         end
     end
-    isempty(problems) || error("Measurements without a peak:\n  " * join(sort!(problems), "\n  "))
+
+    typed = [name for (name, spec) in args["compute_specs"] if !isnothing(spec.measured)]
+    for (types, _) in args["combined_flops_groups"]
+        append!(typed, types)
+    end
+    for type in unique(typed)
+        if count(==(type), typed) > 1
+            push!(problems, "$type is in more than one --measured-flops-<TYPE> option")
+        end
+    end
+    if !isnothing(args["combined_flops"]) && !isempty(typed)
+        push!(problems, "--measured-flops cannot be used with --measured-flops-<TYPE>")
+    end
+
+    isempty(problems) || error("Invalid measurements:\n  " * join(sort!(problems), "\n  "))
     return
 end
 
@@ -393,7 +415,7 @@ function print_help()
         Compute Performance (any type name):
           --peak-flops-<TYPE>=<value>       Peak FLOPS for <TYPE> (GFLOP/s)
           --measured-flops-<TYPE>=<value>   Measured FLOPS for <TYPE> (GFLOP/s)
-          --measured-flops=<value>          Combined measurement (applies to all types)
+          --measured-flops=<value>          Covers all types; cannot be mixed with the typed forms
           --measured-flops-<T1>-<T2>=<val>  Combined measurement for specific types
 
           Examples: --peak-flops-DP=1404.9, --peak-flops-TENSOR=5000
@@ -401,6 +423,7 @@ function print_help()
                     --measured-flops-DP-SP=720 (applies to DP and SP only)
 
         Optional:
+          --input=<file>            Read options from a JSON file (command line takes precedence)
           --num-cores=<N>           Number of cores (default: omitted from filename)
           --topology=<str>          Topology description (default: "Topology")
           --cpu-name=<str>          CPU model name (default: "CPU")

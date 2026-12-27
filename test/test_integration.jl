@@ -580,3 +580,23 @@ end
     @test occursin("#ffa500", svg_lower)  # orange - DP (lower performance)
     @test occursin("#800080", svg_lower)  # purple - SP (higher performance)
 end
+
+@testset "roofline.jl uses its own project" begin
+    root = dirname(@__DIR__)
+    # A package installed by Pkg.add has no manifest, so the script's project is not set up
+    if any(startswith("Manifest"), readdir(root))
+        mktempdir() do dir
+            # Run from another folder, with an empty environment as the default
+            script = joinpath(root, "roofline.jl")
+            options = ["--peak-bw-DRAM=200", "--peak-flops-DP=1000", "--quiet", "--output=plot.svg"]
+            cmd = addenv(
+                `$(Base.julia_cmd()) $script $options`,
+                "JULIA_PROJECT" => dir, "JULIA_LOAD_PATH" => "@:@stdlib",
+            )
+            @test success(pipeline(Cmd(cmd; dir = dir), stderr = stderr))
+            @test isfile(joinpath(dir, "plot.svg"))
+        end
+    else
+        @test_skip "project not instantiated"
+    end
+end

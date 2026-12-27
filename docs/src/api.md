@@ -23,6 +23,7 @@ OutputOptions
 
 ```@docs
 params_to_config
+RooflinePlots.validate_params
 RooflinePlots.get_measured_flops
 RooflinePlots.assign_colors!
 generate_output_filename
@@ -69,5 +70,7 @@ parse_commandline
 get_table_file_extension
 RooflinePlots.validate_positive
 RooflinePlots.validate_measurements
+RooflinePlots.expand_json_input
+RooflinePlots.validate_json_options
 RooflinePlots.print_help
 ```

@@ -121,6 +121,34 @@ When hardware counters measure multiple compute types together:
     --force-simple
 ```
 
+### JSON Input File
+
+Options can be stored in a JSON file and reused with `--input`:
+
+```json
+{
+    "peak-bw-DRAM": 204.8,
+    "measured-bw-DRAM": 180.5,
+    "peak-flops-DP": 2150.4,
+    "measured-flops-DP": 1245.2,
+    "num-cores": 64,
+    "cpu-name": "AMD EPYC 7713",
+    "mem-colors": ["blue", "#3498DB"],
+    "hide-ridges": true
+}
+```
+
+```bash
+./roofline.jl --input=epyc.json
+./roofline.jl --input=epyc.json --measured-flops-DP=1500 -o run2.png
+```
+
+Use long option names without `--` as JSON keys. `--input` is command-line only.
+Use `true` for options that take no value, and a list for color palettes. A command-line
+value replaces the same option from the file. Each measurement in the file that names a
+type needs its peak in the same file, but measurements can be added on the command line.
+Output paths are relative to the directory the command is run from, not to the JSON file.
+
 ## Command Line Options
 
 RooflinePlots.jl offers a flexible approach for defining arbitrary memory and
@@ -146,7 +174,8 @@ Examples: `--peak-flops-DP=2150.4`, `--peak-flops-TENSOR=156000.0`
 
 **Combined measurements**:
 
-- `--measured-flops=<value>` - All compute types combined
+- `--measured-flops=<value>` - Shorthand covering every compute type: the only one, or all
+  of them combined. It cannot be used together with the typed forms
 - `--measured-flops-<TYPE1>-<TYPE2>=<value>` - Specific types combined
 
 Examples: `--measured-flops=720.0`, `--measured-flops-DP-SP=720.0`

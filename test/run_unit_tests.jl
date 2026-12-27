@@ -28,6 +28,7 @@ const TEST_FILES = Dict(
     "analysis" => ("test_analysis.jl", "Analysis Functions"),
     "reporting" => ("test_reporting.jl", "Reporting Functions"),
     "cli" => ("test_cli.jl", "CLI Parsing"),
+    "json" => ("test_json_input.jl", "JSON Input"),
     "plotting" => ("test_plotting.jl", "Plotting Functions"),
 )
 

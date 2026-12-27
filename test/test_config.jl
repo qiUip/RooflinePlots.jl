@@ -712,3 +712,69 @@ end
     @test_logs (:warn, r"no measured bandwidth") make_config(nothing, nothing, 200.0)
     @test_logs (:warn, r"no measured FLOPs") make_config(80.0, nothing, nothing)
 end
+
+@testset "params_to_config: Invalid setups" begin
+    dram = "DRAM" => (peak = 100.0, measured = 80.0)
+    dp = "DP" => (peak = 200.0, measured = nothing)
+    sp = "SP" => (peak = 400.0, measured = nothing)
+    make_config(; memory = (dram,), compute = (dp, sp), combined = nothing, groups = [], cores = 8) =
+        params_to_config(
+        RooflineParams(Dict(memory), Dict(compute), combined, groups, cores, "NUMA", "CPU", "App"),
+    )
+    group = (["DP", "SP"], 150.0)
+
+    @test make_config(groups = [group]) isa RooflineConfig
+    # A measurement without a type covers the only type, or all of them combined
+    single = make_config(compute = (dp,), combined = 90.0)
+    @test [(m.compute_name, m.flops) for m in single.measurements] == [("DP", 90.0)]
+    @test isempty(single.combined_compute_groups)
+    @test make_config(combined = 90.0).combined_compute_groups == [["DP", "SP"]]
+
+    for (setup, problem) in (
+            ((; cores = 0), "number of cores must be at least 1"),
+            ((; memory = ("L3" => (peak = nothing, measured = nothing),)), "no memory peak"),
+            ((; compute = ("DP" => (peak = nothing, measured = nothing),)), "no compute peak"),
+            ((; memory = ("L3-A" => (peak = 1.0, measured = nothing),)), "invalid memory type name \"L3-A\""),
+            ((; compute = ("" => (peak = 1.0, measured = nothing),)), "invalid compute type name \"\""),
+            ((; memory = ("L3" => (peak = -1.0, measured = nothing),)), "memory peak for L3 must be positive, got -1.0"),
+            ((; compute = ("DP" => (peak = 1.0, measured = NaN),)), "compute measured for DP must be positive, got NaN"),
+            ((; memory = (dram, "L3" => (peak = nothing, measured = 5.0))), "memory measurement L3 without a peak"),
+            ((; compute = (dp, "SP" => (peak = nothing, measured = 5.0))), "compute measurement SP without a peak"),
+            ((; groups = [(["DP", "INT8"], 150.0)]), "combined measurement DP+INT8 without a peak for INT8"),
+            ((; groups = [(String[], 150.0)]), "combined measurement without any types"),
+            # Single-type groups that cannot be converted
+            ((; groups = [(["INT8"], 150.0)]), "combined measurement INT8 without a peak for INT8"),
+            (
+                (; compute = ("DP" => (peak = 200.0, measured = 50.0),), groups = [(["DP"], 150.0)]),
+                "DP has its own measurement and is in combined measurement DP",
+            ),
+            ((; groups = [(["DP", "SP"], 0.0)]), "combined measurement DP+SP must be positive, got 0.0"),
+            ((; groups = [group, group]), "DP is in more than one combined measurement"),
+            ((; groups = [group], combined = 90.0), "cannot be used with typed measurements"),
+            (
+                (; compute = ("DP" => (peak = 200.0, measured = 50.0), sp), combined = 90.0),
+                "cannot be used with typed measurements",
+            ),
+            ((; combined = -1.0), "combined measurement must be positive, got -1.0"),
+            (
+                (; compute = ("DP" => (peak = 200.0, measured = 50.0), sp), groups = [group]),
+                "DP has its own measurement and is in combined measurement DP+SP",
+            ),
+        )
+        err = @test_throws ErrorException make_config(; setup...)
+        @test startswith(err.value.msg, "Invalid roofline setup:")
+        @test occursin(problem, err.value.msg)
+    end
+end
+
+@testset "params_to_config: Combined measurement with a single type" begin
+    params = RooflineParams(
+        Dict("DRAM" => (peak = 100.0, measured = 80.0)), Dict("DP" => (peak = 200.0, measured = nothing)),
+        nothing, [(["DP"], 150.0)], 8, "NUMA", "CPU", "App",
+    )
+    config = @test_logs (:warn, r"only one type.*for DP") params_to_config(params)
+    @test [(m.compute_name, m.flops) for m in config.measurements] == [("DP", 150.0)]
+    @test isempty(config.combined_compute_groups)
+    # The caller's parameters are left as they were
+    @test isnothing(params.compute_specs["DP"].measured)
+end
